@@ -1284,8 +1284,8 @@ let adminBuilt=false;
 function buildAdmin(){
   if(adminBuilt)return;adminBuilt=true;
   const m=document.createElement('div');m.id='sbAdmin';m.hidden=true;
-  m.innerHTML='<div class="sba-box"><div class="sba-head"><h2>Clients &amp; workspaces</h2><button class="sba-x" id="sbaClose">&times;</button></div>'
-+'<p class="sba-sub">Create a client account with its first workspace and primary agent login. Clients can have several workspaces and agents. Agents set their own password on first login.</p>'
+  m.innerHTML='<div class="sba-box"><div class="sba-head"><h2>Clients &amp; agents</h2><button class="sba-x" id="sbaClose">&times;</button></div>'
++'<p class="sba-sub">Create a client account and its agent logins. A client can have several agents (team logins). Agents set their own password on first login, then manage their own brands and connections.</p>'
 +'<form class="sba-form" id="sbaForm">'
 +'<div><label>Client name</label><input id="sbaName" placeholder="Nova Retail" required></div>'
 +'<div><label>Status</label><select id="sbaStatus" style="width:100%;padding:10px 11px;border:1.5px solid #dfe6e2;border-radius:9px;font-size:14px;background:#fff;color:#17251c"><option value="active">Active</option><option value="trial">Trial</option><option value="paused">Paused</option><option value="suspended">Suspended</option></select></div>'
