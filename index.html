@@ -1293,7 +1293,7 @@ function buildAdmin(){
 +'<div><label>Primary agent email</label><input id="sbaAgEmail" type="email" placeholder="client@business.com" required></div>'
 +'<div class="sba-full"><label>Temporary password</label><div class="sba-pwrow"><input id="sbaPw" placeholder="At least 8 characters" required><button type="button" class="sba-gen" id="sbaGen">Generate</button></div></div>'
 +'<button class="sba-add" type="submit" id="sbaAdd">Add client</button><p class="sba-msg" id="sbaMsg"></p></form>'
-+'<div id="sbaList"><p class="sba-empty">Loading...</p></div></div>';
++'<div id="sbaFlash"></div><div id="sbaList"><p class="sba-empty">Loading...</p></div></div>';
   document.body.appendChild(m);
   document.getElementById('sbaClose').onclick=()=>{m.hidden=true;};
   m.addEventListener('click',e=>{if(e.target===m)m.hidden=true;});
@@ -1308,7 +1308,7 @@ async function callAdmin(payload){
   if(!r.ok||j.error)throw new Error(j.error||('Request failed ('+r.status+')'));
   return j;
 }
-async function openAdmin(){document.getElementById('sbAdmin').hidden=false;await refreshClients();}
+async function openAdmin(){document.getElementById('sbAdmin').hidden=false;clearFlash();await refreshClients();}
 async function refreshClients(){
   const list=document.getElementById('sbaList');
   const [cs,ws,ag]=await Promise.all([
@@ -1326,8 +1326,8 @@ async function refreshClients(){
   list.querySelectorAll('.sba-statussel').forEach(s=>s.onchange=()=>setStatus(s.getAttribute('data-client'),s.value));
   list.querySelectorAll('[data-delc]').forEach(b=>b.onclick=()=>delClient(b.getAttribute('data-delc'),b.getAttribute('data-name')));
   list.querySelectorAll('[data-addws]').forEach(b=>b.onclick=()=>addWorkspace(b.getAttribute('data-addws')));
-  list.querySelectorAll('[data-addag]').forEach(b=>b.onclick=()=>addAgent(b.getAttribute('data-addag')));
-  list.querySelectorAll('[data-resetag]').forEach(b=>b.onclick=()=>resetAgent(b.getAttribute('data-resetag')));
+  list.querySelectorAll('[data-addag]').forEach(b=>b.onclick=()=>addAgent(b.getAttribute('data-addag'),b.getAttribute('data-cname')));
+  list.querySelectorAll('[data-resetag]').forEach(b=>b.onclick=()=>resetAgent(b.getAttribute('data-resetag'),b.getAttribute('data-email')));
   list.querySelectorAll('[data-delag]').forEach(b=>b.onclick=()=>delAgent(b.getAttribute('data-delag'),b.getAttribute('data-email')));
 }
 async function addClient(e){
@@ -1350,39 +1350,58 @@ async function addClient(e){
 function badge(st){var m={active:['#e8f4e4','#306f15'],trial:['#e6edfb','#2f5bd0'],paused:['#fff2d8','#94671b'],suspended:['#fceae7','#a44138']};var c=m[st]||m.active;return '<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;text-transform:capitalize;background:'+c[0]+';color:'+c[1]+'">'+esc(st)+'</span>';}
 function statusSelect(c){var opts=['active','trial','paused','suspended'].map(function(s){return '<option value="'+s+'"'+(s===c.status?' selected':'')+'>'+s.charAt(0).toUpperCase()+s.slice(1)+'</option>';}).join('');return '<select class="sba-statussel" data-client="'+c.id+'" style="padding:6px 8px;border:1px solid #dfe6e2;border-radius:7px;font-size:12px;background:#fff">'+opts+'</select>';}
 function card(c,wss,ags){
-  var agHtml=ags.length?ags.map(function(a){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #eef1ee"><span style="font-size:13px">'+esc(a.email||'')+(a.full_name?' <span style="color:#64736a">('+esc(a.full_name)+')</span>':'')+' <span style="color:#8a968e;font-size:11px">'+(a.must_change_password?'pending first login':'active')+'</span></span><span style="white-space:nowrap"><button class="sba-act" data-resetag="'+a.id+'">Reset</button><button class="sba-act danger" data-delag="'+a.id+'" data-email="'+esc(a.email||'')+'">Delete</button></span></div>';}).join(''):'<span style="color:#8a968e;font-size:12px">No agents</span>';
+  var agHtml=ags.length?ags.map(function(a){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #eef1ee"><span style="font-size:13px">'+esc(a.email||'')+(a.full_name?' <span style="color:#64736a">('+esc(a.full_name)+')</span>':'')+' <span style="color:#8a968e;font-size:11px">'+(a.must_change_password?'pending first login':'active')+'</span></span><span style="white-space:nowrap"><button class="sba-act" data-resetag="'+a.id+'" data-email="'+esc(a.email||'')+'">Reset</button><button class="sba-act danger" data-delag="'+a.id+'" data-email="'+esc(a.email||'')+'">Delete</button></span></div>';}).join(''):'<span style="color:#8a968e;font-size:12px">No agents</span>';
   return '<div style="border:1px solid #dfe6e2;border-radius:12px;padding:16px;margin-bottom:12px">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">'
     +'<div style="font-family:Space Grotesk,sans-serif;font-weight:700;font-size:16px;color:#17251c">'+esc(c.name)+' '+badge(c.status)+'</div>'
     +'<div style="display:flex;gap:8px;align-items:center">'+statusSelect(c)+'<button class="sba-act danger" data-delc="'+c.id+'" data-name="'+esc(c.name)+'">Delete client</button></div></div>'
-    +'<div style="font-size:12px;color:#64736a;font-weight:650;margin:12px 0 4px">Agents ('+ags.length+') <button class="sba-act" data-addag="'+c.id+'" style="margin-left:6px">+ Add agent</button></div>'
+    +'<div style="font-size:12px;color:#64736a;font-weight:650;margin:12px 0 4px">Agents ('+ags.length+') <button class="sba-act" data-addag="'+c.id+'" data-cname="'+esc(c.name)+'" style="margin-left:6px">+ Add agent</button></div>'
     +'<div>'+agHtml+'</div></div>';
 }
-async function addWorkspace(client_id){
-  var name=prompt('New workspace name:');if(!name)return;
-  var website=prompt('Workspace website (optional):')||'';
-  try{await callAdmin({action:'add_workspace',client_id:client_id,name:name.trim(),website:website.trim()});await refreshClients();}catch(e){alert('Error: '+e.message);}
+function flash(html){var f=document.getElementById('sbaFlash');if(f)f.innerHTML=html;}
+function clearFlash(){flash('');}
+function flashMsg(text,ok){flash('<div style="padding:10px 14px;border-radius:10px;font-size:13px;margin-bottom:14px;background:'+(ok?'#eef6f3':'#fceae7')+';border:1px solid '+(ok?'#cfe6de':'#f0cdc8')+';color:'+(ok?'#17251c':'#a44138')+'">'+esc(text)+'</div>');}
+function confirmFlash(message,label,onYes){
+  flash('<div style="padding:12px 14px;border:1px solid #f0cdc8;background:#fdf3f2;border-radius:12px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span style="font-size:13px">'+esc(message)+'</span><span style="white-space:nowrap"><button id="cfYes" class="sba-act danger">'+esc(label)+'</button><button id="cfNo" class="sba-act">Cancel</button></span></div>');
+  document.getElementById('cfNo').onclick=clearFlash;
+  document.getElementById('cfYes').onclick=async function(){this.disabled=true;this.textContent='Working...';try{await onYes();}catch(e){flashMsg(e.message,false);}};
 }
-async function addAgent(client_id){
-  var email=prompt('New agent email:');if(!email)return;
-  var full_name=prompt('Agent name (optional):')||'';
-  var pw=genPw();
-  try{await callAdmin({action:'add_agent',client_id:client_id,email:email.trim(),full_name:full_name.trim(),temp_password:pw});alert('Agent added.\nTemporary password: '+pw+'\nShare it; they set their own on first login.');await refreshClients();}catch(e){alert('Error: '+e.message);}
+async function addAgent(client_id,cname){
+  flash('<div style="padding:14px;border:1px solid #cfe6de;background:#f5f8f6;border-radius:12px;margin-bottom:14px"><div style="font-weight:650;font-size:13px;margin-bottom:8px">Add agent to '+esc(cname||'client')+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="faEmail" type="email" placeholder="agent@email.com" style="flex:1;min-width:180px;padding:9px 11px;border:1.5px solid #dfe6e2;border-radius:9px;font-size:14px;background:#fff"><input id="faName" placeholder="Name (optional)" style="flex:1;min-width:140px;padding:9px 11px;border:1.5px solid #dfe6e2;border-radius:9px;font-size:14px;background:#fff"><button id="faAdd" class="sba-add" style="width:auto;padding:9px 16px;margin:0">Add</button><button id="faCancel" class="sba-act">Cancel</button></div><p class="sba-msg" id="faMsg" style="margin:8px 0 0"></p></div>');
+  var em=document.getElementById('faEmail');if(em)em.focus();
+  document.getElementById('faCancel').onclick=clearFlash;
+  document.getElementById('faAdd').onclick=async function(){
+    var email=(document.getElementById('faEmail').value||'').trim();
+    var full_name=(document.getElementById('faName').value||'').trim();
+    var msg=document.getElementById('faMsg');msg.className='sba-msg';
+    if(!email){msg.textContent='Enter an email.';return;}
+    var pw=genPw();var btn=this;btn.disabled=true;btn.textContent='Adding...';
+    try{await callAdmin({action:'add_agent',client_id:client_id,email:email,full_name:full_name,temp_password:pw});await refreshClients();flashMsg('Agent '+email+' added. Temporary password: '+pw+' (share it; they set their own on first login).',true);}
+    catch(e){btn.disabled=false;btn.textContent='Add';msg.textContent=e.message;}
+  };
 }
 async function setStatus(client_id,status){
-  try{await callAdmin({action:'set_status',client_id:client_id,status:status});await refreshClients();}catch(e){alert('Error: '+e.message);await refreshClients();}
+  try{await callAdmin({action:'set_status',client_id:client_id,status:status});await refreshClients();}
+  catch(e){await refreshClients();flashMsg(e.message,false);}
 }
-async function resetAgent(user_id){
-  if(!confirm('Reset this agent to a new temporary password?'))return;
-  var pw=genPw();
-  try{await callAdmin({action:'reset_password',user_id:user_id,temp_password:pw});alert('New temporary password: '+pw+'\nShare it with the agent.');await refreshClients();}catch(e){alert('Error: '+e.message);}
+function resetAgent(user_id,email){
+  confirmFlash('Reset password for '+(email||'this agent')+'?','Reset password',async function(){
+    var pw=genPw();
+    await callAdmin({action:'reset_password',user_id:user_id,temp_password:pw});
+    await refreshClients();
+    flashMsg('New temporary password for '+(email||'agent')+': '+pw+' (share it).',true);
+  });
 }
-async function delAgent(user_id,email){
-  if(!confirm('Delete agent '+(email||'')+'? This removes their login.'))return;
-  try{await callAdmin({action:'delete_agent',user_id:user_id});await refreshClients();}catch(e){alert('Error: '+e.message);}
+function delAgent(user_id,email){
+  confirmFlash('Delete agent '+(email||'')+'? This removes their login.','Delete agent',async function(){
+    await callAdmin({action:'delete_agent',user_id:user_id});
+    await refreshClients();flashMsg('Agent deleted.',true);
+  });
 }
-async function delClient(client_id,name){
-  if(!confirm('Delete client "'+(name||'')+'"? This removes all its workspaces and agent logins. This cannot be undone.'))return;
-  try{await callAdmin({action:'delete_client',client_id:client_id});await refreshClients();}catch(e){alert('Error: '+e.message);}
+function delClient(client_id,name){
+  confirmFlash('Delete client "'+(name||'')+'"? This removes all its agent logins and cannot be undone.','Delete client',async function(){
+    await callAdmin({action:'delete_client',client_id:client_id});
+    await refreshClients();flashMsg('Client deleted.',true);
+  });
 }
 </script></body></html>
