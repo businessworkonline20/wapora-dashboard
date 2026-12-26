@@ -766,7 +766,7 @@ a{color:var(--green)}
     X:{gender:[['Women',38],['Men',60],['Other',2]],age:[['18-24',24],['25-34',44],['35-44',22],['45+',10]],best:[['Mon','8-10 AM'],['Wed','12-2 PM'],['Fri','6-8 PM']],mix:[['Likes',0.55],['Comments',0.15],['Shares',0.26],['Saves',0.04]]}
   };
   var BRAND={Instagram:'#d6336c',Facebook:'#1877f2',LinkedIn:'#0a66c2',YouTube:'#c81e1e',X:'#111827'};
-  var BRANDS=[{n:'Wapora',d:'wapora.in',m:1},{n:'Nova Retail',d:'novaretail.in',m:0.62},{n:'GreenLeaf Pharmacy',d:'greenleafrx.com',m:0.34}];
+  var BRANDS=[{n:'Wapora',d:'wapora.in',m:1}];
   var curBrand=BRANDS[0];
   var CONNS={}; CONNS['Wapora']={Instagram:'@wapora',LinkedIn:'wapora',Facebook:'',YouTube:'',X:''};
   function brandConn(b){ if(!CONNS[b.n]) CONNS[b.n]={Instagram:'',Facebook:'',LinkedIn:'',YouTube:'',X:''}; return CONNS[b.n]; }
@@ -831,7 +831,9 @@ a{color:var(--green)}
     {name:'Brand Awareness',ch:'X Ads',obj:'Awareness',impr:1200000,spend:12000},
     {name:'Festive Traffic',ch:'Google Ads',obj:'Traffic',clicks:21000,spend:16000}
   ];
+  function zsConnectState(what){return '<div class="zs-card" style="text-align:center;padding:44px 24px"><div class="hd" style="justify-content:center"><h2>No data yet</h2></div><p class="mini" style="max-width:540px;margin:10px auto 18px">Connect your '+what+' in <b>Integrations &amp; access</b> to load real data here. No sample numbers are shown.</p><button class="btn primary" onclick="zsBannerConnect&&zsBannerConnect()">Go to Integrations &amp; access</button></div>';}
   function renderSales(){
+    return '<div class="zs"><h1>Paid ads</h1><p class="sub">Campaign spend, results and ROAS across your connected ad accounts.</p>'+zsConnectState('ad accounts (Google Ads and Meta Ads)')+'</div>';
     var m=curBrand.m, R=function(x){return Math.round(x)};
     var Nn=function(n){return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':(''+R(n))};
     var fmt=function(n){return n>=1e5?'\u20b9'+(n/1e5).toFixed(1)+'L':rupee(R(n))};
@@ -997,6 +999,7 @@ a{color:var(--green)}
     return eng+aud;
   }
   function renderSocial(){
+    return '<div class="zs"><h1>Social media</h1><p class="sub">Followers, engagement and reach across every channel.</p>'+zsConnectState('social channels (Instagram, Facebook, LinkedIn, YouTube and X)')+'</div>';
     var v=sv();
     var pool=curFilter==='All'?POSTS:POSTS.filter(function(r){return r[1]===curFilter});
     if(!pool.length) pool=POSTS;
@@ -1024,6 +1027,7 @@ a{color:var(--green)}
   }
 
   function renderCompetitors(){
+    return '<div class="zs"><h1>Competitor research</h1><p class="sub">Benchmark your presence against competitors. Public observations only.</p>'+zsConnectState('social channels')+'</div>';
     var P=curComp;
     function row(c){ if(P==='All') return {name:c[0],me:c[6],f:c[1],er:c[2],posts:c[3],reach:c[4]}; return {name:c[0],me:c[6],f:Math.round(c[1]*CPW[P]),er:+(c[2]*CPE[P]).toFixed(1),posts:Math.max(1,Math.round(c[3]*CPW[P])),reach:Math.round(c[4]*CPW[P])}; }
     var rd=COMP.map(row);
