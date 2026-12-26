@@ -1289,8 +1289,6 @@ function buildAdmin(){
 +'<form class="sba-form" id="sbaForm">'
 +'<div><label>Client name</label><input id="sbaName" placeholder="Nova Retail" required></div>'
 +'<div><label>Status</label><select id="sbaStatus" style="width:100%;padding:10px 11px;border:1.5px solid #dfe6e2;border-radius:9px;font-size:14px;background:#fff;color:#17251c"><option value="active">Active</option><option value="trial">Trial</option><option value="paused">Paused</option><option value="suspended">Suspended</option></select></div>'
-+'<div><label>First workspace name</label><input id="sbaWs" placeholder="Main brand" required></div>'
-+'<div><label>Workspace website (optional)</label><input id="sbaSite" placeholder="example.com"></div>'
 +'<div><label>Primary agent name</label><input id="sbaAgName" placeholder="Priya Sharma"></div>'
 +'<div><label>Primary agent email</label><input id="sbaAgEmail" type="email" placeholder="client@business.com" required></div>'
 +'<div class="sba-full"><label>Temporary password</label><div class="sba-pwrow"><input id="sbaPw" placeholder="At least 8 characters" required><button type="button" class="sba-gen" id="sbaGen">Generate</button></div></div>'
@@ -1336,15 +1334,13 @@ async function addClient(e){
   e.preventDefault();const msg=document.getElementById('sbaMsg');msg.className='sba-msg';msg.textContent='';
   const name=document.getElementById('sbaName').value.trim();
   const status=document.getElementById('sbaStatus').value;
-  const wsName=document.getElementById('sbaWs').value.trim();
-  const website=document.getElementById('sbaSite').value.trim();
   const full_name=document.getElementById('sbaAgName').value.trim();
   const email=document.getElementById('sbaAgEmail').value.trim();
   const temp_password=document.getElementById('sbaPw').value;
   if(temp_password.length<8){msg.textContent='Temporary password must be at least 8 characters.';return;}
   const btn=document.getElementById('sbaAdd');btn.disabled=true;btn.textContent='Adding...';
   try{
-    await callAdmin({action:'create_client',name,status,workspace:{name:wsName,website},agent:{email,full_name,temp_password}});
+    await callAdmin({action:'create_client',name,status,agent:{email,full_name,temp_password}});
     msg.className='sba-msg ok';msg.textContent='Client added. Temporary password to share with '+email+': '+temp_password;
     document.getElementById('sbaForm').reset();
     await refreshClients();
@@ -1354,14 +1350,11 @@ async function addClient(e){
 function badge(st){var m={active:['#e8f4e4','#306f15'],trial:['#e6edfb','#2f5bd0'],paused:['#fff2d8','#94671b'],suspended:['#fceae7','#a44138']};var c=m[st]||m.active;return '<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;text-transform:capitalize;background:'+c[0]+';color:'+c[1]+'">'+esc(st)+'</span>';}
 function statusSelect(c){var opts=['active','trial','paused','suspended'].map(function(s){return '<option value="'+s+'"'+(s===c.status?' selected':'')+'>'+s.charAt(0).toUpperCase()+s.slice(1)+'</option>';}).join('');return '<select class="sba-statussel" data-client="'+c.id+'" style="padding:6px 8px;border:1px solid #dfe6e2;border-radius:7px;font-size:12px;background:#fff">'+opts+'</select>';}
 function card(c,wss,ags){
-  var wsHtml=wss.length?wss.map(function(w){return '<span style="background:#eef6f3;border:1px solid #cfe6de;border-radius:7px;padding:4px 9px;font-size:12px">'+esc(w.name)+(w.website?' &middot; '+esc(w.website):'')+'</span>';}).join(''):'<span style="color:#8a968e;font-size:12px">None yet</span>';
   var agHtml=ags.length?ags.map(function(a){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #eef1ee"><span style="font-size:13px">'+esc(a.email||'')+(a.full_name?' <span style="color:#64736a">('+esc(a.full_name)+')</span>':'')+' <span style="color:#8a968e;font-size:11px">'+(a.must_change_password?'pending first login':'active')+'</span></span><span style="white-space:nowrap"><button class="sba-act" data-resetag="'+a.id+'">Reset</button><button class="sba-act danger" data-delag="'+a.id+'" data-email="'+esc(a.email||'')+'">Delete</button></span></div>';}).join(''):'<span style="color:#8a968e;font-size:12px">No agents</span>';
   return '<div style="border:1px solid #dfe6e2;border-radius:12px;padding:16px;margin-bottom:12px">'
     +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">'
     +'<div style="font-family:Space Grotesk,sans-serif;font-weight:700;font-size:16px;color:#17251c">'+esc(c.name)+' '+badge(c.status)+'</div>'
     +'<div style="display:flex;gap:8px;align-items:center">'+statusSelect(c)+'<button class="sba-act danger" data-delc="'+c.id+'" data-name="'+esc(c.name)+'">Delete client</button></div></div>'
-    +'<div style="font-size:12px;color:#64736a;font-weight:650;margin:10px 0 6px">Workspaces ('+wss.length+') <button class="sba-act" data-addws="'+c.id+'" style="margin-left:6px">+ Add workspace</button></div>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:6px">'+wsHtml+'</div>'
     +'<div style="font-size:12px;color:#64736a;font-weight:650;margin:12px 0 4px">Agents ('+ags.length+') <button class="sba-act" data-addag="'+c.id+'" style="margin-left:6px">+ Add agent</button></div>'
     +'<div>'+agHtml+'</div></div>';
 }
