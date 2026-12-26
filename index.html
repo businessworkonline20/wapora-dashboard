@@ -303,7 +303,7 @@ document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)ret
 
 function leadNumber(v){return v==null?'—':Number(v).toLocaleString('en-IN',{maximumFractionDigits:2})}
 function currentPaidSummary(){let [s,e]=period();return paidSummaryResult?.startDate===s&&paidSummaryResult?.endDate===e?paidSummaryResult:null}
-async function loadPaidSummary(force=false){if(!['marketing','executive','leadintel','budget','insights','reportbuilder'].includes(view))return;let [startDate,endDate]=period();if(paidSummaryBusy)return;if(!force&&currentPaidSummary())return;let epoch=paidSummaryEpoch;paidSummaryBusy=true;paidSummaryError='';paidSummaryResult=null;render();try{let r=await server('paid/summary',{startDate,endDate});if(epoch===paidSummaryEpoch)paidSummaryResult=r}catch(e){paidSummaryError=e.message}finally{paidSummaryBusy=false;render();let p=period();if(['marketing','executive','leadintel','budget','insights','reportbuilder'].includes(view)&&(p[0]!==startDate||p[1]!==endDate||epoch!==paidSummaryEpoch))loadPaidSummary()}}
+async function loadPaidSummary(force=false){if(!['marketing','executive','leadintel','budget','insights','reportbuilder'].includes(view))return;let [startDate,endDate]=period();if(paidSummaryBusy)return;if(!force&&currentPaidSummary())return;let epoch=paidSummaryEpoch;paidSummaryBusy=true;paidSummaryError='';paidSummaryResult=null;render();try{let r=await server('paid/summary',{startDate,endDate});if(epoch===paidSummaryEpoch)paidSummaryResult=r}catch(e){paidSummaryError=(live?e.message:'Connect your analytics and ad accounts to load lead reporting.')}finally{paidSummaryBusy=false;render();let p=period();if(['marketing','executive','leadintel','budget','insights','reportbuilder'].includes(view)&&(p[0]!==startDate||p[1]!==endDate||epoch!==paidSummaryEpoch))loadPaidSummary()}}
 function paidSummaryPanel(){let r=currentPaidSummary();if(!r)return '<section class="card"><div class="head"><div><h2>Lead reporting</h2><p class="mini">'+esc(paidSummaryError||(paidSummaryBusy?'Loading reporting from connected platforms…':'Waiting for connected platform data.'))+'</p></div>'+btn('Lead mapping','leadMapping')+btn('Refresh lead reporting','paidSummaryRefresh',false,paidSummaryBusy)+'</div></section>';
  let website=r.website,websiteCount=website.status==='complete'&&!website.partial&&!website.unmapped?website.rows.filter(row=>marketingMode==='All'||marketingClass(row).kind===marketingMode).reduce((s,x)=>s+x[3],0):null;
  let websiteCard=marketStat('Website lead events',leadNumber(websiteCount),(website.leadNote||'GA4 · selected lead events')+' · '+marketingMode);
@@ -1099,6 +1099,7 @@ a{color:var(--green)}
       var h=pan.querySelector('h2'); if(!h) return; var t=h.textContent;
       if(adminHeads.some(function(x){return t.indexOf(x)===0})) pan.style.display=(zsRole==='client'?'none':'');
     });
+    var cb=document.getElementById('sbAdminBtn'); if(cb) cb.style.display=(zsRole==='client'?'none':'');
   }
   window.zsToggleRole=function(){ zsRole=(zsRole==='admin'?'client':'admin'); try{localStorage.setItem('zsRole',zsRole)}catch(e){}
     var rb=document.getElementById('zsRole'); if(rb) rb.textContent=(zsRole==='admin'?'Preview client view':'\u2190 Back to admin');
