@@ -56,7 +56,7 @@ async function readBody(req){
 
 module.exports = async (req, res) => {
   const u = new URL(req.url, 'https://x');
-  const path = u.pathname.replace(/^\/api\//, '').replace(/\/+$/, '');
+  const path = (u.searchParams.get('route') || u.pathname.replace(/^\/api\//, '')).replace(/\/+$/, '');
   const send = (status, obj) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(obj)); };
 
   try {
