@@ -23,6 +23,13 @@ const NAV = [
     ],
   },
   {
+    group: 'Paid',
+    items: [
+      { to: '/google-ads', label: 'Google Ads' },
+      { to: '/meta-ads', label: 'Meta Ads' },
+    ],
+  },
+  {
     group: 'Content & AI',
     items: [
       { to: '/content', label: 'Content studio' },

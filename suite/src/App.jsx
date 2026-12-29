@@ -9,6 +9,8 @@ import Rankings from './pages/Rankings.jsx'
 import Pages from './pages/Pages.jsx'
 import Technical from './pages/Technical.jsx'
 import PageSpeed from './pages/PageSpeed.jsx'
+import GoogleAds from './pages/GoogleAds.jsx'
+import MetaAds from './pages/MetaAds.jsx'
 import Content from './pages/Content.jsx'
 import Geo from './pages/Geo.jsx'
 import Competitors from './pages/Competitors.jsx'
@@ -33,6 +35,8 @@ export default function App() {
         <Route path="/pages" element={<Pages />} />
         <Route path="/technical" element={<Technical />} />
         <Route path="/pagespeed" element={<PageSpeed />} />
+        <Route path="/google-ads" element={<GoogleAds />} />
+        <Route path="/meta-ads" element={<MetaAds />} />
         <Route path="/content" element={<Content />} />
         <Route path="/ai" element={<Geo />} />
         <Route path="/competitors" element={<Competitors />} />
