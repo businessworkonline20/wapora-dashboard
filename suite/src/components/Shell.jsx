@@ -1,0 +1,104 @@
+import { useState } from 'react'
+import { NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../lib/auth.jsx'
+import { BrandProvider, useBrands } from '../lib/brand.jsx'
+import AddBrandModal from './AddBrandModal.jsx'
+
+const NAV = [
+  {
+    group: 'Marketing',
+    items: [
+      { to: '/', label: 'Overview', end: true },
+      { to: '/connections', label: 'Connections' },
+    ],
+  },
+]
+
+function Sidebar() {
+  const { isSuperadmin } = useAuth()
+  const [open, setOpen] = useState(() => Object.fromEntries(NAV.map((g) => [g.group, true])))
+  const groups = [...NAV]
+  if (isSuperadmin) groups.push({ group: 'Admin', items: [{ to: '/clients', label: 'Clients' }] })
+
+  return (
+    <aside className="sidebar">
+      <div className="brandmark">
+        <span className="logo" aria-hidden>W</span> wapora<span className="dot">.</span>
+      </div>
+      <nav>
+        {groups.map((g) => (
+          <div className="navgroup" key={g.group}>
+            <button className="navhead" onClick={() => setOpen((o) => ({ ...o, [g.group]: !o[g.group] }))}>
+              {g.group}<span className={'chev' + (open[g.group] ? ' up' : '')}>⌄</span>
+            </button>
+            {open[g.group] && (
+              <div className="navitems">
+                {g.items.map((it) => (
+                  <NavLink key={it.to} to={it.to} end={it.end}
+                    className={({ isActive }) => 'navitem' + (isActive ? ' active' : '')}>
+                    {it.label}
+                  </NavLink>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </nav>
+    </aside>
+  )
+}
+
+function BrandSwitcher() {
+  const { brands, current, setCurrent } = useBrands()
+  const [adding, setAdding] = useState(false)
+  return (
+    <div className="switcher">
+      <select value={current?.id || ''} onChange={(e) => setCurrent(brands.find((b) => b.id === e.target.value))}>
+        {brands.length === 0 && <option value="">No brands yet</option>}
+        {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+      </select>
+      <button className="addbrand" onClick={() => setAdding(true)}>+ Add brand</button>
+      {adding && <AddBrandModal onClose={() => setAdding(false)} />}
+    </div>
+  )
+}
+
+function AccountMenu() {
+  const { profile, session, signOut } = useAuth()
+  const [open, setOpen] = useState(false)
+  const email = profile?.email || session?.user?.email || ''
+  const name = profile?.full_name || email.split('@')[0]
+  const initial = (name[0] || '?').toUpperCase()
+  return (
+    <div className="account">
+      <button className="acctbtn" onClick={() => setOpen((o) => !o)}>
+        <span className="avatar">{initial}</span>
+        <span className="acctmeta"><b>{name}</b><em>{email}</em></span>
+      </button>
+      {open && (
+        <div className="acctmenu">
+          <div className="acctmenu-head">{email}</div>
+          <button className="logout" onClick={signOut}>Log out</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function Shell({ children }) {
+  return (
+    <BrandProvider>
+      <div className="app">
+        <Sidebar />
+        <div className="main">
+          <header className="topbar">
+            <BrandSwitcher />
+            <div className="spacer" />
+            <AccountMenu />
+          </header>
+          <main className="content">{children}</main>
+        </div>
+      </div>
+    </BrandProvider>
+  )
+}

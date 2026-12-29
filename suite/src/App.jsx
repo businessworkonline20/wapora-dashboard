@@ -1,0 +1,25 @@
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { useAuth } from './lib/auth.jsx'
+import Login from './pages/Login.jsx'
+import Shell from './components/Shell.jsx'
+import Overview from './pages/Overview.jsx'
+import Connections from './pages/Connections.jsx'
+import Clients from './pages/Clients.jsx'
+
+export default function App() {
+  const { loading, session, isSuperadmin } = useAuth()
+
+  if (loading) return <div className="boot">Loading…</div>
+  if (!session) return <Login />
+
+  return (
+    <Shell>
+      <Routes>
+        <Route path="/" element={<Overview />} />
+        <Route path="/connections" element={<Connections />} />
+        {isSuperadmin && <Route path="/clients" element={<Clients />} />}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Shell>
+  )
+}
