@@ -94,6 +94,45 @@ export async function startConnect(provider, brandId) {
   }
 }
 
+// ---------- per-brand records (content / competitor / geo / task) ----------
+export async function listRecords(brandId, kind) {
+  const { data, error } = await supabase
+    .from('records').select('id,kind,data,created_at')
+    .eq('brand_id', brandId).eq('kind', kind)
+    .order('created_at', { ascending: false })
+  return { data: data || [], error }
+}
+export async function addRecord(brandId, kind, data) {
+  const { data: row, error } = await supabase.from('records').insert({ brand_id: brandId, kind, data }).select().maybeSingle()
+  return { data: row, error }
+}
+export async function updateRecord(id, data) {
+  const { error } = await supabase.from('records').update({ data, updated_at: new Date().toISOString() }).eq('id', id)
+  return { error }
+}
+export async function deleteRecord(id) {
+  const { error } = await supabase.from('records').delete().eq('id', id)
+  return { error }
+}
+
+// ---------- connector snapshots (imported aggregate reports) ----------
+export async function listSnapshots(brandId) {
+  const { data, error } = await supabase
+    .from('connector_snapshots').select('id,provider,start_date,end_date,currency,metrics,imported_at')
+    .eq('brand_id', brandId).order('imported_at', { ascending: false })
+  return { data: data || [], error }
+}
+export async function importSnapshot(brandId, provider, { start_date, end_date, currency, metrics }) {
+  const row = { brand_id: brandId, provider, start_date, end_date, currency: currency || null, metrics, imported_at: new Date().toISOString() }
+  const { error } = await supabase.from('connector_snapshots')
+    .upsert(row, { onConflict: 'brand_id,provider,start_date,end_date' })
+  return { error }
+}
+export async function deleteSnapshot(id) {
+  const { error } = await supabase.from('connector_snapshots').delete().eq('id', id)
+  return { error }
+}
+
 export const PROVIDERS = [
   { id: 'google', label: 'Google', note: 'Search Console + Analytics', live: true },
   { id: 'instagram', label: 'Instagram', note: 'Instagram professional account', live: true },

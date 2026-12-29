@@ -9,6 +9,11 @@ import Rankings from './pages/Rankings.jsx'
 import Pages from './pages/Pages.jsx'
 import Technical from './pages/Technical.jsx'
 import PageSpeed from './pages/PageSpeed.jsx'
+import Content from './pages/Content.jsx'
+import Geo from './pages/Geo.jsx'
+import Competitors from './pages/Competitors.jsx'
+import Tasks from './pages/Tasks.jsx'
+import Integrations from './pages/Integrations.jsx'
 import Connections from './pages/Connections.jsx'
 import Clients from './pages/Clients.jsx'
 
@@ -28,6 +33,11 @@ export default function App() {
         <Route path="/pages" element={<Pages />} />
         <Route path="/technical" element={<Technical />} />
         <Route path="/pagespeed" element={<PageSpeed />} />
+        <Route path="/content" element={<Content />} />
+        <Route path="/ai" element={<Geo />} />
+        <Route path="/competitors" element={<Competitors />} />
+        <Route path="/tasks" element={<Tasks />} />
+        <Route path="/integrations" element={<Integrations />} />
         <Route path="/connections" element={<Connections />} />
         {isSuperadmin && <Route path="/clients" element={<Clients />} />}
         <Route path="*" element={<Navigate to="/" replace />} />

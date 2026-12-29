@@ -23,9 +23,24 @@ const NAV = [
     ],
   },
   {
+    group: 'Content & AI',
+    items: [
+      { to: '/content', label: 'Content studio' },
+      { to: '/ai', label: 'AI visibility' },
+      { to: '/competitors', label: 'Competitors' },
+    ],
+  },
+  {
+    group: 'Workspace',
+    items: [
+      { to: '/tasks', label: 'Tasks' },
+    ],
+  },
+  {
     group: 'Setup',
     items: [
       { to: '/connections', label: 'Connections' },
+      { to: '/integrations', label: 'Integrations' },
     ],
   },
 ]
