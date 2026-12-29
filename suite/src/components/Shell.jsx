@@ -14,14 +14,14 @@ const NAV = [
   },
 ]
 
-function Sidebar() {
+function Sidebar({ mobileOpen, onNavigate }) {
   const { isSuperadmin } = useAuth()
   const [open, setOpen] = useState(() => Object.fromEntries(NAV.map((g) => [g.group, true])))
   const groups = [...NAV]
   if (isSuperadmin) groups.push({ group: 'Admin', items: [{ to: '/clients', label: 'Clients' }] })
 
   return (
-    <aside className="sidebar">
+    <aside className={'sidebar' + (mobileOpen ? ' open' : '')}>
       <div className="brandmark">
         <span className="logo" aria-hidden>W</span> wapora<span className="dot">.</span>
       </div>
@@ -34,7 +34,7 @@ function Sidebar() {
             {open[g.group] && (
               <div className="navitems">
                 {g.items.map((it) => (
-                  <NavLink key={it.to} to={it.to} end={it.end}
+                  <NavLink key={it.to} to={it.to} end={it.end} onClick={onNavigate}
                     className={({ isActive }) => 'navitem' + (isActive ? ' active' : '')}>
                     {it.label}
                   </NavLink>
@@ -86,12 +86,15 @@ function AccountMenu() {
 }
 
 export default function Shell({ children }) {
+  const [navOpen, setNavOpen] = useState(false)
   return (
     <BrandProvider>
       <div className="app">
-        <Sidebar />
+        <Sidebar mobileOpen={navOpen} onNavigate={() => setNavOpen(false)} />
+        {navOpen && <div className="nav-backdrop" onClick={() => setNavOpen(false)} />}
         <div className="main">
           <header className="topbar">
+            <button className="hamburger" aria-label="Menu" onClick={() => setNavOpen((o) => !o)}>☰</button>
             <BrandSwitcher />
             <div className="spacer" />
             <AccountMenu />
