@@ -98,11 +98,11 @@ button{font:inherit;cursor:pointer}
 /* eyebrow + clickable metrics */
 .eyebrow{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--teal);margin-bottom:6px}
 .metric-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
-.metric{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:12px;padding:16px 16px 14px;transition:border-color .15s,transform .12s,background .15s}
+.metric{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;color:var(--text);background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:12px;padding:16px 16px 14px;transition:border-color .15s,transform .12s,background .15s}
 .metric:hover{border-color:var(--teal-d);border-left-color:var(--teal);transform:translateY(-2px);background:var(--panel2)}
 .metric.sel{border-left-color:var(--teal);background:var(--panel2)}
 .metric-src{font-size:.66rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.metric-n{font-size:1.9rem;font-weight:800;line-height:1.05}
+.metric-n{font-size:1.9rem;font-weight:800;line-height:1.05;color:var(--text)}
 .metric-l{font-size:.86rem;color:var(--text)}
 .metric-go{font-size:.74rem;color:var(--teal);opacity:0;transition:opacity .15s;margin-top:4px}
 .metric:hover .metric-go,.metric.sel .metric-go{opacity:1}
@@ -147,3 +147,28 @@ button{font:inherit;cursor:pointer}
 .banner { padding:10px 14px; border-radius:10px; margin-bottom:16px; font-size:14px; border:1px solid transparent; }
 .banner.ok  { background:rgba(37,197,122,.12); border-color:rgba(37,197,122,.35); color:#8ef0bf; }
 .banner.err { background:rgba(240,80,80,.12); border-color:rgba(240,80,80,.35); color:#ffb4b4; }
+
+/* analytics: date bar */
+.daterow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+.chip{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:.85rem}
+.chip.on{background:var(--teal);color:#06231a;border-color:var(--teal);font-weight:600}
+.daterow .custom{display:flex;gap:6px;align-items:center;margin-left:auto}
+.daterow input[type=date]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit;color-scheme:dark}
+.sech{margin:22px 0 10px;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* bar chart with visible value labels */
+.chart{display:flex;gap:10px;overflow-x:auto;padding:28px 2px 4px;align-items:flex-end}
+.bar-col{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:34px;flex:0 0 auto}
+.bar-val{font-size:.68rem;color:var(--muted);white-space:nowrap}
+.bar{width:22px;background:linear-gradient(180deg,var(--teal),var(--teal-d));border-radius:5px 5px 0 0;min-height:2px}
+.bar-x{font-size:.64rem;color:var(--muted);white-space:nowrap}
+
+/* tables */
+.tbl-wrap{overflow-x:auto;margin-top:6px}
+.tbl{width:100%;border-collapse:collapse;font-size:.88rem}
+.tbl th,.tbl td{padding:9px 10px;border-bottom:1px solid var(--line)}
+.tbl th{color:var(--muted);font-weight:600;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em}
+.tbl td.l,.tbl th.l{text-align:left}
+.tbl td.r,.tbl th.r{text-align:right;white-space:nowrap}
+.tbl td.l{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl tbody tr:hover{background:var(--panel2)}

@@ -45,6 +45,27 @@ export async function adminStats() {
   }
 }
 
+// One connection row for a brand+provider (status/config; never tokens).
+export async function getConnection(brandId, provider) {
+  const { data, error } = await supabase
+    .from('connections')
+    .select('id,provider,status,account_label,config,updated_at')
+    .eq('brand_id', brandId).eq('provider', provider)
+    .maybeSingle()
+  return { data: data || null, error }
+}
+
+// Merge-save non-secret config (e.g. { ga4_property, gsc_site }) onto a connection.
+export async function saveConnectionConfig(brandId, provider, patch) {
+  const { data: existing } = await getConnection(brandId, provider)
+  const config = { ...(existing?.config || {}), ...patch }
+  const { error } = await supabase
+    .from('connections')
+    .update({ config, updated_at: new Date().toISOString() })
+    .eq('brand_id', brandId).eq('provider', provider)
+  return { config, error }
+}
+
 // Delete a brand's connection (RLS lets brand members do this; cascade removes the secret).
 export async function disconnect(provider, brandId) {
   const { error } = await supabase.from('connections').delete().eq('brand_id', brandId).eq('provider', provider)

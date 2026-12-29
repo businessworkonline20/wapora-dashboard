@@ -3,6 +3,7 @@ import { useAuth } from './lib/auth.jsx'
 import Login from './pages/Login.jsx'
 import Shell from './components/Shell.jsx'
 import Overview from './pages/Overview.jsx'
+import Analytics from './pages/Analytics.jsx'
 import Connections from './pages/Connections.jsx'
 import Clients from './pages/Clients.jsx'
 
@@ -16,6 +17,7 @@ export default function App() {
     <Shell>
       <Routes>
         <Route path="/" element={<Overview />} />
+        <Route path="/analytics" element={<Analytics />} />
         <Route path="/connections" element={<Connections />} />
         {isSuperadmin && <Route path="/clients" element={<Clients />} />}
         <Route path="*" element={<Navigate to="/" replace />} />

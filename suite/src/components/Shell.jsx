@@ -9,6 +9,7 @@ const NAV = [
     group: 'Marketing',
     items: [
       { to: '/', label: 'Overview', end: true },
+      { to: '/analytics', label: 'Analytics' },
       { to: '/connections', label: 'Connections' },
     ],
   },
