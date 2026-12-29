@@ -72,6 +72,18 @@ export async function gscTopQueries(brandId, site, startDate, endDate, rowLimit 
   return (j.rows || []).map((r) => ({ query: r.keys[0], clicks: r.clicks || 0, impressions: r.impressions || 0, ctr: r.ctr || 0, position: r.position || 0 }))
 }
 
+// query + page pairs, with optional keyword/page filters and exact-URL match (Rankings explorer)
+export async function gscQueryPage(brandId, site, startDate, endDate, opts = {}, rowLimit = 1000) {
+  const { query, page, exact } = opts
+  const filters = []
+  if (query) filters.push({ dimension: 'query', operator: 'contains', expression: query })
+  if (page) filters.push({ dimension: 'page', operator: exact ? 'equals' : 'contains', expression: page })
+  const body = { startDate, endDate, dimensions: ['query', 'page'], rowLimit }
+  if (filters.length) body.dimensionFilterGroups = [{ filters }]
+  const j = await proxy(brandId, gscUrl(site), body)
+  return (j.rows || []).map((r) => ({ query: r.keys[0], page: r.keys[1], clicks: r.clicks || 0, impressions: r.impressions || 0, ctr: r.ctr || 0, position: r.position || 0 }))
+}
+
 // ---------- GA4 ----------
 function ga4Url(property) {
   return `https://analyticsdata.googleapis.com/v1beta/properties/${property}:runReport`
@@ -105,4 +117,41 @@ export async function ga4LandingPages(brandId, property, startDate, endDate, lim
     limit,
   })
   return (j.rows || []).map((r) => ({ page: r.dimensionValues[0].value, sessions: num(r.metricValues[0].value), activeUsers: num(r.metricValues[1].value) }))
+}
+
+// Site-level engagement totals (distinct active users are NOT summable from per-page rows).
+export async function ga4EngagementTotals(brandId, property, startDate, endDate, channel) {
+  const body = {
+    dateRanges: [{ startDate, endDate }],
+    metrics: [{ name: 'screenPageViews' }, { name: 'activeUsers' }, { name: 'userEngagementDuration' }],
+  }
+  if (channel && channel !== 'All channels')
+    body.dimensionFilter = { filter: { fieldName: 'sessionDefaultChannelGroup', stringFilter: { value: channel } } }
+  const j = await proxy(brandId, ga4Url(property), body)
+  const mv = j.rows && j.rows[0] && j.rows[0].metricValues
+  if (!mv) return { views: null, users: null, duration: null, perUser: null, perView: null }
+  const views = num(mv[0]?.value), users = num(mv[1]?.value), dur = num(mv[2]?.value)
+  return { views, users, duration: dur, perUser: users ? dur / users : null, perView: views ? dur / views : null }
+}
+
+// Page engagement: active-time per page. Per-user = seconds / activeUsers; per-view = seconds / views.
+export async function ga4Engagement(brandId, property, startDate, endDate, channel, limit = 50) {
+  const body = {
+    dateRanges: [{ startDate, endDate }],
+    dimensions: [{ name: 'pagePath' }],
+    metrics: [{ name: 'screenPageViews' }, { name: 'activeUsers' }, { name: 'userEngagementDuration' }],
+    orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
+    limit,
+  }
+  if (channel && channel !== 'All channels')
+    body.dimensionFilter = { filter: { fieldName: 'sessionDefaultChannelGroup', stringFilter: { value: channel } } }
+  const j = await proxy(brandId, ga4Url(property), body)
+  const rows = (j.rows || []).map((r) => {
+    const views = num(r.metricValues[0].value), users = num(r.metricValues[1].value), dur = num(r.metricValues[2].value)
+    return {
+      page: r.dimensionValues[0].value, views, users, duration: dur,
+      perUser: users ? dur / users : null, perView: views ? dur / views : null,
+    }
+  })
+  return rows
 }

@@ -10,6 +10,18 @@ const NAV = [
     items: [
       { to: '/', label: 'Overview', end: true },
       { to: '/analytics', label: 'Analytics' },
+      { to: '/engagement', label: 'Page engagement' },
+    ],
+  },
+  {
+    group: 'SEO',
+    items: [
+      { to: '/rankings', label: 'Rankings' },
+    ],
+  },
+  {
+    group: 'Setup',
+    items: [
       { to: '/connections', label: 'Connections' },
     ],
   },

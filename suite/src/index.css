@@ -172,3 +172,10 @@ button{font:inherit;cursor:pointer}
 .tbl td.r,.tbl th.r{text-align:right;white-space:nowrap}
 .tbl td.l{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tbl tbody tr:hover{background:var(--panel2)}
+
+/* filters row (rankings, engagement) */
+.filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.filters input[type=text],.filters input:not([type]),.filters input[placeholder]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font:inherit;min-width:180px}
+.filters select,.custom select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font:inherit}
+.filters .chk{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:.85rem}
+.tbl tr.click{cursor:pointer}
