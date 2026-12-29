@@ -1,0 +1,7 @@
+{
+  "name": "wapora-dashboard",
+  "private": true,
+  "scripts": {
+    "build": "cd suite && npm install && npm run build"
+  }
+}

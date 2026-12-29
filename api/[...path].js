@@ -1,76 +1,123 @@
-// Wapora Dashboard backend (Vercel serverless, Node).
-// Handles the Google OAuth flow, a Google API proxy, and clean
-// "not configured" responses for everything else so the frontend
-// never hits a 404. Secrets come only from environment variables.
+// Wapora Marketing Suite backend (Vercel serverless, Node).
+// Per-brand OAuth + API proxy. Each brand connects its own Google / Instagram
+// account; tokens live in public.connection_secrets (service-role only) keyed
+// to that brand's row in public.connections. The browser never sees a token.
+//
+// Auth model:
+//  - oauth/start and the data proxies require the caller's Supabase access token
+//    (Authorization: Bearer <token>) and verify the caller may touch the brand
+//    (RLS is enforced by querying with the caller's own token).
+//  - oauth/callback has no auth header (it is a redirect from Google), so it
+//    trusts the brand_id stored in the HttpOnly cookie that start set AFTER the
+//    access check. State (random) is matched against its cookie to stop CSRF.
 
 const CLIENT_ID     = process.env.GOOGLE_CLIENT_ID     || '53781590503-tl5nprqmpteald91lcdisgvjs6prd999.apps.googleusercontent.com';
 const CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
 const SUPABASE_URL  = process.env.SUPABASE_URL         || 'https://mvfjctnkceegnaryqcfm.supabase.co';
 const SERVICE_KEY   = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const ANON_KEY      = process.env.SUPABASE_ANON_KEY    || 'sb_publishable_JUoZ1HKaaWNuCYMwf5irSQ';
 const APP_URL       = process.env.APP_URL              || 'https://dashboard.wapora.in';
 const REDIRECT_URI  = process.env.OAUTH_REDIRECT       || (APP_URL + '/api/oauth/callback');
 const SCOPES        = 'https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/webmasters.readonly';
 const ALLOWED_HOSTS = ['analyticsdata.googleapis.com','analyticsadmin.googleapis.com','searchconsole.googleapis.com','www.googleapis.com','pagespeedonline.googleapis.com'];
 
 // --- Instagram (Instagram API with Instagram Login) ---
-// Client connects with their Instagram Professional account directly. No Facebook Page needed.
 const IG_APP_ID     = process.env.META_APP_ID || process.env.INSTAGRAM_APP_ID || '';
 const IG_APP_SECRET = process.env.META_APP_SECRET || process.env.INSTAGRAM_APP_SECRET || '';
 const IG_REDIRECT   = process.env.INSTAGRAM_REDIRECT || (APP_URL + '/api/instagram/callback');
 const IG_SCOPES     = 'instagram_business_basic,instagram_business_manage_insights';
 
-const SB_HEADERS = { apikey: SERVICE_KEY, Authorization: 'Bearer ' + SERVICE_KEY, 'Content-Type': 'application/json' };
+const SVC = { apikey: SERVICE_KEY, Authorization: 'Bearer ' + SERVICE_KEY, 'Content-Type': 'application/json' };
 
-async function cfgGet(key){
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/app_config?id=eq.${encodeURIComponent(key)}&select=data`, { headers: SB_HEADERS });
-  if(!r.ok) throw new Error('Token store read failed (' + r.status + ')');
+// ---------- auth + access helpers ----------
+async function getUser(req){
+  const h = req.headers.authorization || req.headers.Authorization || '';
+  const m = h.match(/^Bearer\s+(.+)$/i);
+  if(!m) return null;
+  const token = m[1];
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + token } });
+    if(!r.ok) return null;
+    const user = await r.json();
+    return user && user.id ? { id: user.id, token } : null;
+  } catch { return null; }
+}
+// Returns true only if the brand row is visible to this user under RLS.
+async function userCanAccessBrand(userToken, brandId){
+  if(!brandId) return false;
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/brands?id=eq.${encodeURIComponent(brandId)}&select=id`, {
+    headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + userToken }
+  });
+  if(!r.ok) return false;
+  const rows = await r.json();
+  return Array.isArray(rows) && rows.length > 0;
+}
+
+// ---------- connections + secrets (service role) ----------
+async function getConnection(brandId, provider){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/connections?brand_id=eq.${brandId}&provider=eq.${provider}&select=*`, { headers: SVC });
+  if(!r.ok) throw new Error('connections read failed (' + r.status + ')');
+  const rows = await r.json();
+  return rows[0] || null;
+}
+async function upsertConnection(brandId, provider, fields){
+  const row = { brand_id: brandId, provider, updated_at: new Date().toISOString(), ...fields };
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/connections?on_conflict=brand_id,provider`, {
+    method: 'POST',
+    headers: { ...SVC, Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify(row)
+  });
+  if(!r.ok) throw new Error('connection upsert failed (' + r.status + '): ' + (await r.text()));
+  const rows = await r.json();
+  return rows[0];
+}
+async function getSecret(connectionId){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/connection_secrets?connection_id=eq.${connectionId}&select=data`, { headers: SVC });
+  if(!r.ok) throw new Error('secret read failed (' + r.status + ')');
   const rows = await r.json();
   return rows[0] ? rows[0].data : null;
 }
-async function cfgSet(key, data){
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/app_config`, {
+async function setSecret(connectionId, data){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/connection_secrets?on_conflict=connection_id`, {
     method: 'POST',
-    headers: { ...SB_HEADERS, Prefer: 'resolution=merge-duplicates' },
-    body: JSON.stringify({ id: key, data })
+    headers: { ...SVC, Prefer: 'resolution=merge-duplicates' },
+    body: JSON.stringify({ connection_id: connectionId, data, updated_at: new Date().toISOString() })
   });
-  if(!r.ok) throw new Error('Token store write failed (' + r.status + ')');
-}
-async function cfgDel(key){
-  await fetch(`${SUPABASE_URL}/rest/v1/app_config?id=eq.${encodeURIComponent(key)}`, { method: 'DELETE', headers: SB_HEADERS });
+  if(!r.ok) throw new Error('secret write failed (' + r.status + ')');
 }
 
-async function getAccessToken(){
-  const t = await cfgGet('google');
+// ---------- token refreshers ----------
+async function googleTokenFor(brandId){
+  const conn = await getConnection(brandId, 'google');
+  if(!conn) return null;
+  const t = await getSecret(conn.id);
   if(!t || !t.refresh_token) return null;
   if(t.access_token && t.expiry && Date.now() < t.expiry - 60000) return t.access_token;
   const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, refresh_token: t.refresh_token, grant_type: 'refresh_token' })
   });
   const j = await r.json();
   if(!r.ok || !j.access_token) throw new Error(j.error_description || j.error || 'Google token refresh failed');
-  const data = { refresh_token: t.refresh_token, access_token: j.access_token, expiry: Date.now() + (j.expires_in || 3600) * 1000 };
-  await cfgSet('google', data);
+  await setSecret(conn.id, { refresh_token: t.refresh_token, access_token: j.access_token, expiry: Date.now() + (j.expires_in || 3600) * 1000 });
   return j.access_token;
 }
-
-async function getIgToken(){
-  const t = await cfgGet('instagram');
-  if(!t || !t.access_token) return null;
-  // Long-lived IG tokens last 60 days; refresh when within 7 days of expiry.
+async function igTokenFor(brandId){
+  const conn = await getConnection(brandId, 'instagram');
+  if(!conn) return { token: null, conn: null };
+  const t = await getSecret(conn.id);
+  if(!t || !t.access_token) return { token: null, conn };
   if(t.expiry && Date.now() > t.expiry - 7*24*3600*1000){
-    const r = await fetch('https://graph.instagram.com/refresh_access_token?' + new URLSearchParams({
-      grant_type: 'ig_refresh_token', access_token: t.access_token
-    }));
-    const j = await r.json();
-    if(r.ok && j.access_token){
-      const data = { ...t, access_token: j.access_token, expiry: Date.now() + (j.expires_in || 5184000) * 1000 };
-      await cfgSet('instagram', data);
-      return j.access_token;
-    }
+    try {
+      const r = await fetch('https://graph.instagram.com/refresh_access_token?' + new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: t.access_token }));
+      const j = await r.json();
+      if(r.ok && j.access_token){
+        await setSecret(conn.id, { ...t, access_token: j.access_token, expiry: Date.now() + (j.expires_in || 5184000) * 1000 });
+        return { token: j.access_token, conn };
+      }
+    } catch {}
   }
-  return t.access_token;
+  return { token: t.access_token, conn };
 }
 
 async function readBody(req){
@@ -85,18 +132,19 @@ module.exports = async (req, res) => {
   const send = (status, obj) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(obj)); };
 
   try {
-    if(path === 'oauth/status'){
-      let connected = false;
-      try { const t = await cfgGet('google'); connected = !!(t && t.refresh_token); } catch {}
-      const error = !CLIENT_SECRET ? 'Server is missing GOOGLE_CLIENT_SECRET'
-                  : !SERVICE_KEY   ? 'Server is missing SUPABASE_SERVICE_ROLE_KEY' : '';
-      return send(200, { configured: !!CLIENT_SECRET && !!SERVICE_KEY, clientId: CLIENT_ID, connected, error });
-    }
-
+    // ===================== GOOGLE =====================
     if(path === 'oauth/start'){
-      await readBody(req);
+      const body = await readBody(req);
+      const brandId = body.brand_id || u.searchParams.get('brand');
+      if(!CLIENT_SECRET) return send(500, { error: 'Server is missing GOOGLE_CLIENT_SECRET' });
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again to connect.' });
+      if(!(await userCanAccessBrand(user.token, brandId))) return send(403, { error: 'No access to this brand.' });
       const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
-      res.setHeader('Set-Cookie', `oauthstate=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
+      res.setHeader('Set-Cookie', [
+        `oauthstate=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
+        `oauthbrand=${brandId}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`
+      ]);
       const authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
         client_id: CLIENT_ID, redirect_uri: REDIRECT_URI, response_type: 'code',
         scope: SCOPES, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state
@@ -107,28 +155,34 @@ module.exports = async (req, res) => {
     if(path === 'oauth/callback'){
       const code = u.searchParams.get('code');
       const state = u.searchParams.get('state');
-      const m = (req.headers.cookie || '').match(/oauthstate=([^;]+)/);
-      const redirect = (ok) => { res.statusCode = 302; res.setHeader('Location', APP_URL + '/?oauth=' + (ok ? 'success' : 'error')); res.end(); };
-      if(!code || !state || !m || m[1] !== state) return redirect(false);
+      const cookies = req.headers.cookie || '';
+      const sm = cookies.match(/oauthstate=([^;]+)/);
+      const bm = cookies.match(/oauthbrand=([^;]+)/);
+      const brandId = bm && bm[1];
+      const redirect = (ok, brand) => { res.statusCode = 302; res.setHeader('Location', APP_URL + '/connections?oauth=' + (ok ? 'success' : 'error') + (brand ? '&brand=' + brand : '')); res.end(); };
+      if(!code || !state || !sm || sm[1] !== state || !brandId) return redirect(false);
       const r = await fetch('https://oauth2.googleapis.com/token', {
         method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ code, client_id: CLIENT_ID, client_secret: CLIENT_SECRET, redirect_uri: REDIRECT_URI, grant_type: 'authorization_code' })
       });
       const j = await r.json();
-      if(!r.ok || !j.refresh_token) return redirect(false);
-      await cfgSet('google', { refresh_token: j.refresh_token, access_token: j.access_token, expiry: Date.now() + (j.expires_in || 3600) * 1000 });
-      return redirect(true);
+      if(!r.ok || !j.refresh_token) return redirect(false, brandId);
+      const conn = await upsertConnection(brandId, 'google', { status: 'connected', account_label: 'Google Analytics + Search Console' });
+      await setSecret(conn.id, { refresh_token: j.refresh_token, access_token: j.access_token, expiry: Date.now() + (j.expires_in || 3600) * 1000 });
+      return redirect(true, brandId);
     }
-
-    if(path === 'oauth/disconnect'){ await cfgDel('google'); return send(200, { ok: true }); }
 
     if(path === 'google'){
       const body = await readBody(req);
+      const brandId = body.brand_id;
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again.' });
+      if(!(await userCanAccessBrand(user.token, brandId))) return send(403, { error: 'No access to this brand.' });
       const target = body.url;
       let host; try { host = new URL(target).host; } catch { return send(400, { error: 'Invalid URL' }); }
       if(!ALLOWED_HOSTS.includes(host)) return send(400, { error: 'Host not allowed' });
-      const token = await getAccessToken();
-      if(!token) return send(401, { error: 'Not connected to Google. Click Connect Google in settings.' });
+      const token = await googleTokenFor(brandId);
+      if(!token) return send(401, { error: 'This brand is not connected to Google yet.' });
       const hasBody = body.body !== undefined && body.body !== null;
       const gr = await fetch(target, {
         method: hasBody ? 'POST' : 'GET',
@@ -141,24 +195,21 @@ module.exports = async (req, res) => {
       return send(200, j);
     }
 
-    // --- Instagram (Instagram API with Instagram Login) ---
-    if(path === 'instagram/status'){
-      let connected = false, username = '', account_type = '';
-      try { const t = await cfgGet('instagram'); if(t && t.access_token){ connected = true; username = t.username || ''; account_type = t.account_type || ''; } } catch {}
-      const error = !IG_APP_ID     ? 'Server is missing META_APP_ID'
-                  : !IG_APP_SECRET ? 'Server is missing META_APP_SECRET'
-                  : !SERVICE_KEY   ? 'Server is missing SUPABASE_SERVICE_ROLE_KEY' : '';
-      return send(200, { configured: !!IG_APP_ID && !!IG_APP_SECRET && !!SERVICE_KEY, connected, username, account_type, error });
-    }
-
+    // ===================== INSTAGRAM =====================
     if(path === 'instagram/start'){
-      await readBody(req);
-      if(!IG_APP_ID) return send(200, { error: 'Instagram app not configured yet.' });
+      const body = await readBody(req);
+      const brandId = body.brand_id || u.searchParams.get('brand');
+      if(!IG_APP_ID || !IG_APP_SECRET) return send(200, { error: 'Instagram app not configured yet.' });
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again to connect.' });
+      if(!(await userCanAccessBrand(user.token, brandId))) return send(403, { error: 'No access to this brand.' });
       const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
-      res.setHeader('Set-Cookie', `igstate=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
+      res.setHeader('Set-Cookie', [
+        `igstate=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
+        `igbrand=${brandId}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`
+      ]);
       const authUrl = 'https://www.instagram.com/oauth/authorize?' + new URLSearchParams({
-        client_id: IG_APP_ID, redirect_uri: IG_REDIRECT, response_type: 'code',
-        scope: IG_SCOPES, state
+        client_id: IG_APP_ID, redirect_uri: IG_REDIRECT, response_type: 'code', scope: IG_SCOPES, state
       });
       return send(200, { url: authUrl });
     }
@@ -166,41 +217,42 @@ module.exports = async (req, res) => {
     if(path === 'instagram/callback'){
       const code = u.searchParams.get('code');
       const state = u.searchParams.get('state');
-      const m = (req.headers.cookie || '').match(/igstate=([^;]+)/);
-      const redirect = (ok) => { res.statusCode = 302; res.setHeader('Location', APP_URL + '/?ig=' + (ok ? 'success' : 'error')); res.end(); };
-      if(!code || !state || !m || m[1] !== state) return redirect(false);
-      // 1) short-lived token
+      const cookies = req.headers.cookie || '';
+      const sm = cookies.match(/igstate=([^;]+)/);
+      const bm = cookies.match(/igbrand=([^;]+)/);
+      const brandId = bm && bm[1];
+      const redirect = (ok, brand) => { res.statusCode = 302; res.setHeader('Location', APP_URL + '/connections?ig=' + (ok ? 'success' : 'error') + (brand ? '&brand=' + brand : '')); res.end(); };
+      if(!code || !state || !sm || sm[1] !== state || !brandId) return redirect(false);
       const tr = await fetch('https://api.instagram.com/oauth/access_token', {
         method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ client_id: IG_APP_ID, client_secret: IG_APP_SECRET, grant_type: 'authorization_code', redirect_uri: IG_REDIRECT, code: code.replace(/#_$/, '') })
       });
       const tj = await tr.json();
-      if(!tr.ok || !tj.access_token) return redirect(false);
-      // 2) exchange for long-lived (60-day) token
-      const lr = await fetch('https://graph.instagram.com/access_token?' + new URLSearchParams({
-        grant_type: 'ig_exchange_token', client_secret: IG_APP_SECRET, access_token: tj.access_token
-      }));
+      if(!tr.ok || !tj.access_token) return redirect(false, brandId);
+      const lr = await fetch('https://graph.instagram.com/access_token?' + new URLSearchParams({ grant_type: 'ig_exchange_token', client_secret: IG_APP_SECRET, access_token: tj.access_token }));
       const lj = await lr.json();
       const token = (lr.ok && lj.access_token) ? lj.access_token : tj.access_token;
       const expiry = Date.now() + ((lr.ok && lj.expires_in) ? lj.expires_in : 3600) * 1000;
-      // 3) fetch profile
       let username = '', account_type = '', user_id = tj.user_id || '';
       try {
         const pr = await fetch('https://graph.instagram.com/me?' + new URLSearchParams({ fields: 'user_id,username,account_type', access_token: token }));
         const pj = await pr.json();
         if(pr.ok){ username = pj.username || ''; account_type = pj.account_type || ''; user_id = pj.user_id || user_id; }
       } catch {}
-      await cfgSet('instagram', { access_token: token, expiry, user_id, username, account_type });
-      return redirect(true);
+      const conn = await upsertConnection(brandId, 'instagram', { status: 'connected', account_label: username ? '@' + username : 'Instagram', config: { username, account_type, user_id } });
+      await setSecret(conn.id, { access_token: token, expiry, user_id, username, account_type });
+      return redirect(true, brandId);
     }
 
-    if(path === 'instagram/disconnect'){ await cfgDel('instagram'); return send(200, { ok: true }); }
-
     if(path === 'instagram/report'){
-      const token = await getIgToken();
-      if(!token) return send(401, { error: 'Not connected to Instagram. Click Connect Instagram.' });
-      const t = await cfgGet('instagram');
-      const uid = t && t.user_id;
+      const body = await readBody(req);
+      const brandId = body.brand_id || u.searchParams.get('brand');
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again.' });
+      if(!(await userCanAccessBrand(user.token, brandId))) return send(403, { error: 'No access to this brand.' });
+      const { token, conn } = await igTokenFor(brandId);
+      if(!token) return send(401, { error: 'This brand is not connected to Instagram yet.' });
+      const uid = conn && conn.config && conn.config.user_id;
       if(!uid) return send(400, { error: 'Instagram user id missing; reconnect.' });
       const out = {};
       try {
@@ -214,9 +266,8 @@ module.exports = async (req, res) => {
       return send(200, out);
     }
 
-    if(path === 'psi/status')      return send(200, { configured: true, managed: false });
-    if(path === 'monitor/history') return send(200, []);
-    if(path === 'inspections')     return send(200, {});
+    // ===================== misc =====================
+    if(path === 'health') return send(200, { ok: true, service: 'wapora-suite', google: !!CLIENT_SECRET, instagram: !!(IG_APP_ID && IG_APP_SECRET), store: !!SERVICE_KEY });
 
     return send(200, { ok: true, status: 'not_configured', rows: [] });
   } catch (e) {

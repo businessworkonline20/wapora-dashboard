@@ -45,9 +45,37 @@ export async function adminStats() {
   }
 }
 
+// Delete a brand's connection (RLS lets brand members do this; cascade removes the secret).
+export async function disconnect(provider, brandId) {
+  const { error } = await supabase.from('connections').delete().eq('brand_id', brandId).eq('provider', provider)
+  return { error }
+}
+
+// Kick off a provider's OAuth. Sends the caller's Supabase token so the backend
+// can confirm brand access, then redirects to the provider's consent screen.
+export async function startConnect(provider, brandId) {
+  const { data: { session } } = await supabase.auth.getSession()
+  const token = session?.access_token
+  if (!token) return { error: 'Please sign in again.' }
+  const path = provider === 'google' ? 'oauth/start' : provider === 'instagram' ? 'instagram/start' : null
+  if (!path) return { error: 'Coming soon.' }
+  try {
+    const r = await fetch('/api/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ brand_id: brandId }),
+    })
+    const j = await r.json().catch(() => ({}))
+    if (j.url) { window.location.href = j.url; return {} }
+    return { error: j.error || 'Could not start the connection.' }
+  } catch (e) {
+    return { error: 'Network error starting the connection.' }
+  }
+}
+
 export const PROVIDERS = [
-  { id: 'google', label: 'Google', note: 'Search Console + Analytics' },
-  { id: 'meta', label: 'Meta / Instagram', note: 'Facebook Pages + Instagram' },
-  { id: 'youtube', label: 'YouTube', note: 'Channel analytics' },
-  { id: 'linkedin', label: 'LinkedIn', note: 'Pages + ads' },
+  { id: 'google', label: 'Google', note: 'Search Console + Analytics', live: true },
+  { id: 'instagram', label: 'Instagram', note: 'Instagram professional account', live: true },
+  { id: 'youtube', label: 'YouTube', note: 'Channel analytics', live: false },
+  { id: 'linkedin', label: 'LinkedIn', note: 'Pages + ads', live: false },
 ]

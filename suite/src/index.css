@@ -123,3 +123,8 @@ button{font:inherit;cursor:pointer}
   .stat-row,.conn-grid{grid-template-columns:1fr 1fr}
 }
 @media (max-width:520px){.stat-row,.conn-grid{grid-template-columns:1fr}}
+
+/* connection result banner */
+.banner { padding:10px 14px; border-radius:10px; margin-bottom:16px; font-size:14px; border:1px solid transparent; }
+.banner.ok  { background:rgba(37,197,122,.12); border-color:rgba(37,197,122,.35); color:#8ef0bf; }
+.banner.err { background:rgba(240,80,80,.12); border-color:rgba(240,80,80,.35); color:#ffb4b4; }
