@@ -72,6 +72,24 @@ export async function gscTopQueries(brandId, site, startDate, endDate, rowLimit 
   return (j.rows || []).map((r) => ({ query: r.keys[0], clicks: r.clicks || 0, impressions: r.impressions || 0, ctr: r.ctr || 0, position: r.position || 0 }))
 }
 
+// Known pages from Search Console (for the page inventory)
+export async function gscPages(brandId, site, startDate, endDate, rowLimit = 200) {
+  const j = await proxy(brandId, gscUrl(site), { startDate, endDate, dimensions: ['page'], rowLimit })
+  return (j.rows || []).map((r) => ({ page: r.keys[0], clicks: r.clicks || 0, impressions: r.impressions || 0, ctr: r.ctr || 0, position: r.position || 0 }))
+}
+
+// URL Inspection API — Google's indexed-state snapshot for one URL (not a live test).
+export async function urlInspect(brandId, site, inspectionUrl) {
+  const j = await proxy(brandId, 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect',
+    { inspectionUrl, siteUrl: site })
+  const r = (j.inspectionResult && j.inspectionResult.indexStatusResult) || {}
+  return {
+    verdict: r.verdict || null, coverage: r.coverageState || null,
+    robots: r.robotsTxtState || null, indexing: r.indexingState || null,
+    lastCrawl: r.lastCrawlTime || null, googleCanonical: r.googleCanonical || null, userCanonical: r.userCanonical || null,
+  }
+}
+
 // query + page pairs, with optional keyword/page filters and exact-URL match (Rankings explorer)
 export async function gscQueryPage(brandId, site, startDate, endDate, opts = {}, rowLimit = 1000) {
   const { query, page, exact } = opts

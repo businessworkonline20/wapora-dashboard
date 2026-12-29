@@ -6,6 +6,7 @@ import Overview from './pages/Overview.jsx'
 import Analytics from './pages/Analytics.jsx'
 import Engagement from './pages/Engagement.jsx'
 import Rankings from './pages/Rankings.jsx'
+import Pages from './pages/Pages.jsx'
 import Technical from './pages/Technical.jsx'
 import PageSpeed from './pages/PageSpeed.jsx'
 import Connections from './pages/Connections.jsx'
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/engagement" element={<Engagement />} />
         <Route path="/rankings" element={<Rankings />} />
+        <Route path="/pages" element={<Pages />} />
         <Route path="/technical" element={<Technical />} />
         <Route path="/pagespeed" element={<PageSpeed />} />
         <Route path="/connections" element={<Connections />} />
