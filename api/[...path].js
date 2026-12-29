@@ -266,6 +266,71 @@ module.exports = async (req, res) => {
       return send(200, out);
     }
 
+    // ===================== PageSpeed (no OAuth; public API, optional key) =====================
+    if(path === 'speed'){
+      const body = await readBody(req);
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again.' });
+      let target; try { target = new URL(body.url); } catch { return send(400, { error: 'Enter a valid URL (including https://).' }); }
+      if(!/^https?:$/.test(target.protocol)) return send(400, { error: 'URL must be http(s).' });
+      const strategy = body.strategy === 'desktop' ? 'desktop' : 'mobile';
+      const key = process.env.PAGESPEED_API_KEY || '';
+      const api = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed?' + new URLSearchParams({
+        url: target.toString(), strategy, ...(key ? { key } : {}),
+        category: 'performance'
+      }) + '&category=seo&category=accessibility&category=best-practices';
+      const r = await fetch(api);
+      const j = await r.json();
+      if(!r.ok) return send(r.status, { error: (j.error && j.error.message) || 'PageSpeed error ' + r.status });
+      const lh = j.lighthouseResult || {};
+      const cat = lh.categories || {}; const au = lh.audits || {};
+      const score = (c) => (c && typeof c.score === 'number' ? Math.round(c.score * 100) : null);
+      const dv = (k) => (au[k] ? au[k].displayValue || null : null);
+      const opps = Object.values(au)
+        .filter(a => a.details && a.details.type === 'opportunity' && a.score !== 1 && (a.numericValue || 0) > 0)
+        .sort((a,b)=> (b.numericValue||0)-(a.numericValue||0)).slice(0,6)
+        .map(a => ({ title: a.title, value: a.displayValue || '' }));
+      return send(200, {
+        strategy, url: target.toString(), fetchTime: lh.fetchTime || null,
+        score: { performance: score(cat.performance), seo: score(cat.seo), accessibility: score(cat.accessibility), bestPractices: score(cat['best-practices']) },
+        metrics: { lcp: dv('largest-contentful-paint'), tbt: dv('total-blocking-time'), cls: dv('cumulative-layout-shift'), fcp: dv('first-contentful-paint'), si: dv('speed-index') },
+        opportunities: opps
+      });
+    }
+
+    // ===================== Technical SEO audit (fetch public HTML) =====================
+    if(path === 'audit'){
+      const body = await readBody(req);
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again.' });
+      let target; try { target = new URL(body.url); } catch { return send(400, { error: 'Enter a valid URL (including https://).' }); }
+      if(!/^https?:$/.test(target.protocol)) return send(400, { error: 'URL must be http(s).' });
+      let r; try {
+        r = await fetch(target.toString(), { redirect: 'follow', headers: { 'User-Agent': 'WaporaBot/1.0 (+site audit)' } });
+      } catch(e){ return send(502, { error: 'Could not reach the page.' }); }
+      const html = await r.text();
+      const pick = (re) => { const m = html.match(re); return m ? m[1].trim() : null; };
+      const title = pick(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      const metaDesc = pick(/<meta[^>]+name=["']description["'][^>]+content=["']([\s\S]*?)["']/i);
+      const canonical = pick(/<link[^>]+rel=["']canonical["'][^>]+href=["']([\s\S]*?)["']/i);
+      const robots = pick(/<meta[^>]+name=["']robots["'][^>]+content=["']([\s\S]*?)["']/i);
+      const h1s = (html.match(/<h1[\s>]/gi) || []).length;
+      const jsonld = (html.match(/<script[^>]+application\/ld\+json/gi) || []).length;
+      const host = target.host;
+      const links = [...html.matchAll(/<a[^>]+href=["']([^"'#]+)["']/gi)].map(m => m[1]);
+      let internal = 0, external = 0;
+      for(const href of links){
+        try { const u = new URL(href, target); if(u.host === host) internal++; else if(/^https?:$/.test(u.protocol)) external++; } catch {}
+      }
+      return send(200, {
+        url: r.url || target.toString(), status: r.status,
+        title, titleLength: title ? title.length : 0,
+        metaDescription: metaDesc, metaDescriptionLength: metaDesc ? metaDesc.length : 0,
+        canonical, robots, h1Count: h1s, jsonLdBlocks: jsonld,
+        internalLinks: internal, externalLinks: external, totalLinks: links.length
+      });
+    }
+
     // ===================== misc =====================
     if(path === 'health') return send(200, { ok: true, service: 'wapora-suite', google: !!CLIENT_SECRET, instagram: !!(IG_APP_ID && IG_APP_SECRET), store: !!SERVICE_KEY });
 

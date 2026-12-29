@@ -179,3 +179,14 @@ button{font:inherit;cursor:pointer}
 .filters select,.custom select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font:inherit}
 .filters .chk{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:.85rem}
 .tbl tr.click{cursor:pointer}
+
+/* segmented control (pagespeed device) */
+.seg{display:inline-flex;gap:8px}
+.seg-btn{display:flex;flex-direction:column;gap:4px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 18px;color:var(--text);min-width:130px}
+.seg-btn.on{border-color:var(--teal);background:var(--panel2)}
+.seg-score{font-size:1.4rem;font-weight:800;color:var(--muted)}
+.seg-score.good{color:#38d989}.seg-score.warn{color:#e8b64a}.seg-score.bad{color:#f06a6a}
+/* status tags (technical audit) */
+.tag{font-size:.7rem;font-weight:700;padding:3px 9px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em}
+.tag.ok{background:rgba(18,178,111,.18);color:var(--teal)}
+.tag.bad{background:rgba(240,120,80,.16);color:#f0a06a}

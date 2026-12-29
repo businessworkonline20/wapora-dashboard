@@ -17,6 +17,8 @@ const NAV = [
     group: 'SEO',
     items: [
       { to: '/rankings', label: 'Rankings' },
+      { to: '/technical', label: 'Technical SEO' },
+      { to: '/pagespeed', label: 'PageSpeed' },
     ],
   },
   {
