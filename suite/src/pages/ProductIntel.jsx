@@ -36,7 +36,7 @@ export default function ProductIntel() {
       return {
         p,
         sessions: g.reduce((a, r) => a + (+r.sessions || 0), 0),
-        users: g.reduce((a, r) => a + (+r.users || +r.totalUsers || 0), 0),
+        users: g.reduce((a, r) => a + (+r.activeUsers || 0), 0),
         clicks: s.reduce((a, r) => a + (+r.clicks || 0), 0),
         impressions: s.reduce((a, r) => a + (+r.impressions || 0), 0),
         urls: new Set([...g.map((r) => path(r.page || r.landingPage)), ...s.map((r) => path(r.page || r.key))]).size,

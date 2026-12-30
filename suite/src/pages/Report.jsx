@@ -18,7 +18,7 @@ function toCsv(report) {
   if (report.kpis) { lines.push('Headline KPIs'); lines.push('Metric,Value'); Object.entries(report.kpis).forEach(([k, v]) => lines.push(`${k},${v}`)); lines.push('') }
   if (report.queries) { lines.push('Top queries'); lines.push('Query,Clicks,Impressions,CTR,Position'); report.queries.forEach((r) => lines.push([r.query, r.clicks, r.impressions, r.ctr, r.position].join(','))); lines.push('') }
   if (report.pages) { lines.push('Top pages'); lines.push('Page,Clicks,Impressions,Position'); report.pages.forEach((r) => lines.push([r.page, r.clicks, r.impressions, r.position].join(','))); lines.push('') }
-  if (report.channels) { lines.push('Channels'); lines.push('Channel,Sessions,Users'); report.channels.forEach((r) => lines.push([r.channel, r.sessions, r.users].join(','))); lines.push('') }
+  if (report.channels) { lines.push('Channels'); lines.push('Channel,Sessions,Key events'); report.channels.forEach((r) => lines.push([r.channel, r.sessions, r.keyEvents].join(','))); lines.push('') }
   return lines.join('\n')
 }
 
@@ -40,7 +40,7 @@ export default function Report() {
     setBusy(true)
     const out = { brand: current.name, period: `${ddmmmyy(range.startDate)} – ${ddmmmyy(range.endDate)}` }
     const [gt, at] = await Promise.all([gscTotals(current.id, cfg.gsc_site, range.startDate, range.endDate), ga4Totals(current.id, cfg.ga4_property, range.startDate, range.endDate)])
-    if (sel.kpis) out.kpis = { Clicks: int(gt.clicks), Impressions: int(gt.impressions), 'Avg position': pos(gt.position), Sessions: int(at.sessions), Users: int(at.users), 'Key events': int(at.keyEvents) }
+    if (sel.kpis) out.kpis = { Clicks: int(gt.clicks), Impressions: int(gt.impressions), 'Avg position': pos(gt.position), Sessions: int(at.sessions), 'Active users': int(at.activeUsers), 'Key events': int(at.keyEvents) }
     if (sel.queries) out.queries = (await gscTopQueries(current.id, cfg.gsc_site, range.startDate, range.endDate, 10)) || []
     if (sel.pages) out.pages = (await gscPages(current.id, cfg.gsc_site, range.startDate, range.endDate, 10)) || []
     if (sel.channels) out.channels = (await ga4Channels(current.id, cfg.ga4_property, range.startDate, range.endDate)) || []
@@ -81,7 +81,7 @@ export default function Report() {
           {report.kpis && (<div className="card"><h3>Headline KPIs</h3><Table head={['Metric', 'Value']} rows={Object.entries(report.kpis)} /></div>)}
           {report.queries && (<div className="card"><h3>Top search queries</h3><Table head={['Query', 'Clicks', 'Impr.', 'CTR', 'Pos.']} rows={report.queries.map((r) => [r.query, int(r.clicks), int(r.impressions), pct(r.ctr), pos(r.position)])} /></div>)}
           {report.pages && (<div className="card"><h3>Top pages</h3><Table head={['Page', 'Clicks', 'Impr.', 'Pos.']} rows={report.pages.map((r) => [r.page, int(r.clicks), int(r.impressions), pos(r.position)])} /></div>)}
-          {report.channels && (<div className="card"><h3>Traffic channels</h3><Table head={['Channel', 'Sessions', 'Users']} rows={report.channels.map((r) => [r.channel, int(r.sessions), int(r.users)])} /></div>)}
+          {report.channels && (<div className="card"><h3>Traffic channels</h3><Table head={['Channel', 'Sessions', 'Key events']} rows={report.channels.map((r) => [r.channel, int(r.sessions), int(r.keyEvents)])} /></div>)}
         </div>
       )}
     </div>
