@@ -1,8 +1,10 @@
 import { supabase } from './supabase'
+import { isDemo, DEMO } from './demo'
 
 // Brands the current user may see (RLS enforces scope: client -> own workspace,
 // superadmin -> all). Returns [] until the brands table exists.
 export async function listBrands() {
+  if (isDemo()) return { data: DEMO.brands, error: null }
   const { data, error } = await supabase
     .from('brands')
     .select('id,name,website,workspace_id,created_at')
@@ -13,6 +15,7 @@ export async function listBrands() {
 
 // Create a brand under a workspace (RLS checks the caller may write there).
 export async function createBrand({ name, website, workspace_id }) {
+  if (isDemo()) return { data: { id: "demo-new", name }, error: null }
   const { data, error } = await supabase
     .from('brands')
     .insert({ name, website: website || null, workspace_id })
@@ -23,6 +26,7 @@ export async function createBrand({ name, website, workspace_id }) {
 
 // Non-secret connection rows for a brand (status/config only; tokens stay server-side).
 export async function listConnections(brandId) {
+  if (isDemo()) return { data: DEMO.connections, error: null }
   const { data, error } = await supabase
     .from('connections')
     .select('id,provider,status,account_label,config,updated_at')
@@ -33,6 +37,7 @@ export async function listConnections(brandId) {
 
 // Full superadmin drill-down: every workspace with its brands, connections, agents, active-now.
 export async function listClientsDetail() {
+  if (isDemo()) return DEMO.clientsDetail()
   const [ws, profs, brs, conns] = await Promise.all([
     supabase.from('workspaces').select('id,name,created_at'),
     supabase.from('profiles').select('*'),
@@ -65,6 +70,7 @@ export async function listClientsDetail() {
 
 // Superadmin oversight counts (RLS lets superadmin read all).
 export async function adminStats() {
+  if (isDemo()) return DEMO.adminStats()
   const [clients, brands, agents] = await Promise.all([
     supabase.from('workspaces').select('id', { count: 'exact', head: true }),
     supabase.from('brands').select('id', { count: 'exact', head: true }),
@@ -79,6 +85,7 @@ export async function adminStats() {
 
 // One connection row for a brand+provider (status/config; never tokens).
 export async function getConnection(brandId, provider) {
+  if (isDemo()) return { data: provider === "google" ? DEMO.conn : null, error: null }
   const { data, error } = await supabase
     .from('connections')
     .select('id,provider,status,account_label,config,updated_at')
@@ -89,6 +96,7 @@ export async function getConnection(brandId, provider) {
 
 // Merge-save non-secret config (e.g. { ga4_property, gsc_site }) onto a connection.
 export async function saveConnectionConfig(brandId, provider, patch) {
+  if (isDemo()) return { config: { ...(DEMO.conn.config), ...patch }, error: null }
   const { data: existing } = await getConnection(brandId, provider)
   const config = { ...(existing?.config || {}), ...patch }
   const { error } = await supabase
@@ -100,6 +108,7 @@ export async function saveConnectionConfig(brandId, provider, patch) {
 
 // Delete a brand's connection (RLS lets brand members do this; cascade removes the secret).
 export async function disconnect(provider, brandId) {
+  if (isDemo()) return { error: null }
   const { error } = await supabase.from('connections').delete().eq('brand_id', brandId).eq('provider', provider)
   return { error }
 }
@@ -128,6 +137,7 @@ export async function startConnect(provider, brandId) {
 
 // ---------- per-brand records (content / competitor / geo / task) ----------
 export async function listRecords(brandId, kind) {
+  if (isDemo()) return { data: DEMO.records(kind), error: null }
   const { data, error } = await supabase
     .from('records').select('id,kind,data,created_at')
     .eq('brand_id', brandId).eq('kind', kind)
@@ -135,32 +145,38 @@ export async function listRecords(brandId, kind) {
   return { data: data || [], error }
 }
 export async function addRecord(brandId, kind, data) {
+  if (isDemo()) return { data: { id: "demo", kind, data }, error: null }
   const { data: row, error } = await supabase.from('records').insert({ brand_id: brandId, kind, data }).select().maybeSingle()
   return { data: row, error }
 }
 export async function updateRecord(id, data) {
+  if (isDemo()) return { error: null }
   const { error } = await supabase.from('records').update({ data, updated_at: new Date().toISOString() }).eq('id', id)
   return { error }
 }
 export async function deleteRecord(id) {
+  if (isDemo()) return { error: null }
   const { error } = await supabase.from('records').delete().eq('id', id)
   return { error }
 }
 
 // ---------- connector snapshots (imported aggregate reports) ----------
 export async function listSnapshots(brandId) {
+  if (isDemo()) return { data: DEMO.snapshots(), error: null }
   const { data, error } = await supabase
     .from('connector_snapshots').select('id,provider,start_date,end_date,currency,metrics,imported_at')
     .eq('brand_id', brandId).order('imported_at', { ascending: false })
   return { data: data || [], error }
 }
 export async function importSnapshot(brandId, provider, { start_date, end_date, currency, metrics }) {
+  if (isDemo()) return { error: null }
   const row = { brand_id: brandId, provider, start_date, end_date, currency: currency || null, metrics, imported_at: new Date().toISOString() }
   const { error } = await supabase.from('connector_snapshots')
     .upsert(row, { onConflict: 'brand_id,provider,start_date,end_date' })
   return { error }
 }
 export async function deleteSnapshot(id) {
+  if (isDemo()) return { error: null }
   const { error } = await supabase.from('connector_snapshots').delete().eq('id', id)
   return { error }
 }

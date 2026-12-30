@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { isDemo, DEMO } from './demo'
 
 async function authedPost(path, body) {
   const { data: { session } } = await supabase.auth.getSession()
@@ -14,6 +15,6 @@ async function authedPost(path, body) {
   return j
 }
 
-export const runPageSpeed = (url, strategy) => authedPost('speed', { url, strategy })
-export const runAudit = (url) => authedPost('audit', { url })
-export const runSitemap = (url) => authedPost('sitemap', { url })
+export const runPageSpeed = (url, strategy) => isDemo() ? Promise.resolve(DEMO.pagespeed(strategy)) : authedPost('speed', { url, strategy })
+export const runAudit = (url) => isDemo() ? Promise.resolve(DEMO.audit()) : authedPost('audit', { url })
+export const runSitemap = (url) => isDemo() ? Promise.resolve(DEMO.sitemap()) : authedPost('sitemap', { url })

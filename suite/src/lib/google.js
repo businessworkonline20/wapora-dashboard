@@ -4,6 +4,7 @@
 // dates display DD-MMM-YY but the API uses YYYY-MM-DD; default range ends 3 days
 // back (Google reporting latency).
 import { supabase } from './supabase'
+import { isDemo, DEMO } from './demo'
 
 async function proxy(brandId, url, body) {
   const { data: { session } } = await supabase.auth.getSession()
@@ -36,6 +37,7 @@ export function defaultRange(days = 28) {
 
 // ---------- account discovery (for the picker) ----------
 export async function listGa4Properties(brandId) {
+  if (isDemo()) return DEMO.ga4Properties()
   const j = await proxy(brandId, 'https://analyticsadmin.googleapis.com/v1beta/accountSummaries')
   const out = []
   for (const a of j.accountSummaries || []) {
@@ -46,6 +48,7 @@ export async function listGa4Properties(brandId) {
   return out
 }
 export async function listGscSites(brandId) {
+  if (isDemo()) return DEMO.gscSites()
   const j = await proxy(brandId, 'https://searchconsole.googleapis.com/webmasters/v3/sites')
   return (j.siteEntry || [])
     .filter((s) => s.permissionLevel && s.permissionLevel !== 'siteUnverifiedUser')
@@ -57,6 +60,7 @@ function gscUrl(site) {
   return `https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(site)}/searchAnalytics/query`
 }
 export async function gscTotals(brandId, site, startDate, endDate) {
+  if (isDemo()) return DEMO.gscTotals()
   const j = await proxy(brandId, gscUrl(site), { startDate, endDate, dimensions: [], rowLimit: 1 })
   const r = (j.rows && j.rows[0]) || null
   return r
@@ -64,22 +68,26 @@ export async function gscTotals(brandId, site, startDate, endDate) {
     : { clicks: null, impressions: null, ctr: null, position: null }
 }
 export async function gscByDate(brandId, site, startDate, endDate) {
+  if (isDemo()) return DEMO.gscByDate()
   const j = await proxy(brandId, gscUrl(site), { startDate, endDate, dimensions: ['date'], rowLimit: 1000 })
   return (j.rows || []).map((r) => ({ date: r.keys[0], clicks: r.clicks || 0, impressions: r.impressions || 0, ctr: r.ctr || 0, position: r.position || 0 }))
 }
 export async function gscTopQueries(brandId, site, startDate, endDate, rowLimit = 25) {
+  if (isDemo()) return DEMO.gscTopQueries()
   const j = await proxy(brandId, gscUrl(site), { startDate, endDate, dimensions: ['query'], rowLimit })
   return (j.rows || []).map((r) => ({ query: r.keys[0], clicks: r.clicks || 0, impressions: r.impressions || 0, ctr: r.ctr || 0, position: r.position || 0 }))
 }
 
 // Known pages from Search Console (for the page inventory)
 export async function gscPages(brandId, site, startDate, endDate, rowLimit = 200) {
+  if (isDemo()) return DEMO.gscPages()
   const j = await proxy(brandId, gscUrl(site), { startDate, endDate, dimensions: ['page'], rowLimit })
   return (j.rows || []).map((r) => ({ page: r.keys[0], clicks: r.clicks || 0, impressions: r.impressions || 0, ctr: r.ctr || 0, position: r.position || 0 }))
 }
 
 // URL Inspection API — Google's indexed-state snapshot for one URL (not a live test).
 export async function urlInspect(brandId, site, inspectionUrl) {
+  if (isDemo()) return DEMO.urlInspect()
   const j = await proxy(brandId, 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect',
     { inspectionUrl, siteUrl: site })
   const r = (j.inspectionResult && j.inspectionResult.indexStatusResult) || {}
@@ -92,6 +100,7 @@ export async function urlInspect(brandId, site, inspectionUrl) {
 
 // query + page pairs, with optional keyword/page filters and exact-URL match (Rankings explorer)
 export async function gscQueryPage(brandId, site, startDate, endDate, opts = {}, rowLimit = 1000) {
+  if (isDemo()) return DEMO.gscQueryPage()
   const { query, page, exact } = opts
   const filters = []
   if (query) filters.push({ dimension: 'query', operator: 'contains', expression: query })
@@ -108,6 +117,7 @@ function ga4Url(property) {
 }
 const num = (v) => (v === undefined || v === null || v === '' ? null : Number(v))
 export async function ga4Totals(brandId, property, startDate, endDate) {
+  if (isDemo()) return DEMO.ga4Totals()
   const j = await proxy(brandId, ga4Url(property), {
     dateRanges: [{ startDate, endDate }],
     metrics: [{ name: 'activeUsers' }, { name: 'sessions' }, { name: 'keyEvents' }, { name: 'engagementRate' }],
@@ -117,6 +127,7 @@ export async function ga4Totals(brandId, property, startDate, endDate) {
   return { activeUsers: num(mv[0]?.value), sessions: num(mv[1]?.value), keyEvents: num(mv[2]?.value), engagementRate: num(mv[3]?.value) }
 }
 export async function ga4Channels(brandId, property, startDate, endDate) {
+  if (isDemo()) return DEMO.ga4Channels()
   const j = await proxy(brandId, ga4Url(property), {
     dateRanges: [{ startDate, endDate }],
     dimensions: [{ name: 'sessionDefaultChannelGroup' }],
@@ -127,6 +138,7 @@ export async function ga4Channels(brandId, property, startDate, endDate) {
   return (j.rows || []).map((r) => ({ channel: r.dimensionValues[0].value, sessions: num(r.metricValues[0].value), keyEvents: num(r.metricValues[1].value) }))
 }
 export async function ga4LandingPages(brandId, property, startDate, endDate, limit = 25) {
+  if (isDemo()) return DEMO.ga4LandingPages()
   const j = await proxy(brandId, ga4Url(property), {
     dateRanges: [{ startDate, endDate }],
     dimensions: [{ name: 'landingPage' }],
@@ -139,6 +151,7 @@ export async function ga4LandingPages(brandId, property, startDate, endDate, lim
 
 // Discover GA4 event names + counts for the range (for lead mapping).
 export async function ga4EventNames(brandId, property, startDate, endDate, limit = 100) {
+  if (isDemo()) return DEMO.ga4EventNames()
   const j = await proxy(brandId, ga4Url(property), {
     dateRanges: [{ startDate, endDate }],
     dimensions: [{ name: 'eventName' }],
@@ -151,6 +164,7 @@ export async function ga4EventNames(brandId, property, startDate, endDate, limit
 
 // Count the mapped lead events (sum of eventCount for the chosen event names).
 export async function ga4Leads(brandId, property, startDate, endDate, eventNames) {
+  if (isDemo()) return DEMO.ga4Leads()
   if (!eventNames || eventNames.length === 0) return null
   const j = await proxy(brandId, ga4Url(property), {
     dateRanges: [{ startDate, endDate }],
@@ -164,6 +178,7 @@ export async function ga4Leads(brandId, property, startDate, endDate, eventNames
 
 // Site-level engagement totals (distinct active users are NOT summable from per-page rows).
 export async function ga4EngagementTotals(brandId, property, startDate, endDate, channel) {
+  if (isDemo()) return DEMO.ga4EngagementTotals()
   const body = {
     dateRanges: [{ startDate, endDate }],
     metrics: [{ name: 'screenPageViews' }, { name: 'activeUsers' }, { name: 'userEngagementDuration' }],
@@ -179,6 +194,7 @@ export async function ga4EngagementTotals(brandId, property, startDate, endDate,
 
 // Page engagement: active-time per page. Per-user = seconds / activeUsers; per-view = seconds / views.
 export async function ga4Engagement(brandId, property, startDate, endDate, channel, limit = 50) {
+  if (isDemo()) return DEMO.ga4Engagement()
   const body = {
     dateRanges: [{ startDate, endDate }],
     dimensions: [{ name: 'pagePath' }],

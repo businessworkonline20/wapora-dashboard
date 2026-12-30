@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth.jsx'
 import { BrandProvider, useBrands } from '../lib/brand.jsx'
 import AddBrandModal from './AddBrandModal.jsx'
+import { isDemo, setDemo } from '../lib/demo'
 
 const NAV = [
   {
@@ -118,6 +119,7 @@ function AccountMenu() {
       {open && (
         <div className="acctmenu">
           <div className="acctmenu-head">{email}</div>
+          <button className="logout" onClick={() => setDemo(!isDemo())}>{isDemo() ? 'Turn off demo data' : 'Show demo data'}</button>
           <button className="logout" onClick={signOut}>Log out</button>
         </div>
       )}
@@ -139,7 +141,10 @@ export default function Shell({ children }) {
             <div className="spacer" />
             <AccountMenu />
           </header>
-          <main className="content">{children}</main>
+          <main className="content">
+            {isDemo() && <div className="demo-banner">Demo data — sample numbers for preview, not live. Turn off in the account menu.</div>}
+            {children}
+          </main>
         </div>
       </div>
     </BrandProvider>

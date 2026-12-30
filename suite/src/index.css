@@ -218,3 +218,6 @@ button{font:inherit;cursor:pointer}
 .brand-list{display:flex;flex-direction:column;gap:8px;padding:6px 0}
 .brand-row{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .conn-pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+
+/* demo-mode banner */
+.demo-banner{background:rgba(232,182,74,.14);border:1px solid rgba(232,182,74,.4);color:#e8c66a;border-radius:10px;padding:9px 14px;margin-bottom:16px;font-size:.85rem;font-weight:500}
