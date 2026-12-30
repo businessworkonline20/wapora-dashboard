@@ -11,6 +11,7 @@ const NAV = [
       { to: '/', label: 'Overview', end: true },
       { to: '/analytics', label: 'Analytics' },
       { to: '/engagement', label: 'Page engagement' },
+      { to: '/leads', label: 'Lead mapping' },
     ],
   },
   {
@@ -41,6 +42,7 @@ const NAV = [
     group: 'Workspace',
     items: [
       { to: '/tasks', label: 'Tasks' },
+      { to: '/monitor', label: 'Monitoring' },
     ],
   },
   {

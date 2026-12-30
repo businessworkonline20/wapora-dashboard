@@ -331,6 +331,21 @@ module.exports = async (req, res) => {
       });
     }
 
+    // ===================== sitemap count (monitoring) =====================
+    if(path === 'sitemap'){
+      const body = await readBody(req);
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again.' });
+      let base; try { base = new URL(body.url); } catch { return send(400, { error: 'Enter a valid site URL.' }); }
+      const candidate = body.url.replace(/\/+$/, '') + '/sitemap.xml';
+      let r; try { r = await fetch(candidate, { headers: { 'User-Agent': 'WaporaBot/1.0' } }); } catch { return send(502, { error: 'Could not fetch sitemap.' }); }
+      if(!r.ok) return send(200, { found: false, status: r.status, count: 0, sitemapUrl: candidate });
+      const xml = await r.text();
+      const locs = (xml.match(/<loc>/gi) || []).length;
+      const isIndex = /<sitemapindex/i.test(xml);
+      return send(200, { found: true, status: r.status, sitemapUrl: candidate, count: locs, isIndex });
+    }
+
     // ===================== misc =====================
     if(path === 'health') return send(200, { ok: true, service: 'wapora-suite', google: !!CLIENT_SECRET, instagram: !!(IG_APP_ID && IG_APP_SECRET), store: !!SERVICE_KEY });
 

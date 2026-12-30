@@ -16,3 +16,4 @@ async function authedPost(path, body) {
 
 export const runPageSpeed = (url, strategy) => authedPost('speed', { url, strategy })
 export const runAudit = (url) => authedPost('audit', { url })
+export const runSitemap = (url) => authedPost('sitemap', { url })

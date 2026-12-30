@@ -1,62 +1,117 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useBrands } from '../lib/brand.jsx'
+import { useConnection } from '../lib/hooks'
+import { listSnapshots } from '../lib/data'
+import { defaultRange, ddmmmyy, gscTotals, ga4Totals, ga4Leads } from '../lib/google'
+import { PageHead, Metric, Table, DateBar, int, pct } from '../components/ui.jsx'
 
-// Every metric is a button that opens its own detail panel. Numbers show "--"
-// until the brand's accounts are connected (a new brand starts empty).
-const METRICS = [
-  { key: 'sessions', label: 'Website sessions', src: 'GA4', detail: 'Sessions by day, channel and landing page. Connect Google Analytics to populate.' },
-  { key: 'events', label: 'Key events', src: 'GA4', detail: 'Tracked conversions and key events, split by source. Connect Google Analytics.' },
-  { key: 'search', label: 'Search clicks', src: 'Search Console', detail: 'Clicks, impressions, CTR and top queries. Connect Google Search Console.' },
-  { key: 'leads', label: 'Leads', src: 'CRM', detail: 'Leads matched from website and ads. Connect your lead source.' },
-]
+const PAID = ['linkedin_ads', 'microsoft_ads', 'other_paid']
+const label = (k) => k.replace(/_/g, ' ')
 
 export default function Overview() {
-  const { current, loading } = useBrands()
-  const [open, setOpen] = useState(null)
+  const { current, loading: brandsLoading } = useBrands()
+  const { conn, loading: connLoading } = useConnection(current, 'google')
+  const navigate = useNavigate()
+  const [range, setRange] = useState(() => defaultRange(28))
+  const [preset, setPreset] = useState(28)
+  const [custom, setCustom] = useState({ from: range.startDate, to: range.endDate })
+  const [gsc, setGsc] = useState(null)
+  const [ga4, setGa4] = useState(null)
+  const [leads, setLeads] = useState(null)
+  const [snaps, setSnaps] = useState([])
+  const [busy, setBusy] = useState(false)
 
-  if (loading) return <div className="card">Loading brands…</div>
+  const cfg = conn?.config || {}
+  const connected = conn?.status === 'connected' && cfg.gsc_site && cfg.ga4_property
+
+  useEffect(() => {
+    if (!current) return
+    listSnapshots(current.id).then(({ data }) => setSnaps(data || []))
+  }, [current?.id])
+
+  useEffect(() => {
+    if (!current || !connected) { setGsc(null); setGa4(null); return }
+    let alive = true; setBusy(true)
+    Promise.allSettled([
+      gscTotals(current.id, cfg.gsc_site, range.startDate, range.endDate),
+      ga4Totals(current.id, cfg.ga4_property, range.startDate, range.endDate),
+      ga4Leads(current.id, cfg.ga4_property, range.startDate, range.endDate, cfg.lead_events || []),
+    ]).then((r) => {
+      if (!alive) return
+      setGsc(r[0].status === 'fulfilled' ? r[0].value : null)
+      setGa4(r[1].status === 'fulfilled' ? r[1].value : null)
+      setLeads(r[2].status === 'fulfilled' ? r[2].value : null)
+      setBusy(false)
+    })
+    return () => { alive = false }
+  }, [current?.id, connected, cfg.gsc_site, cfg.ga4_property, JSON.stringify(cfg.lead_events), range])
+
+  // latest snapshot per provider (never sum across mismatched periods)
+  const latest = useMemo(() => {
+    const m = {}
+    for (const s of snaps) if (!m[s.provider]) m[s.provider] = s // snaps come newest-first
+    return m
+  }, [snaps])
+  const crm = latest['pipeline_crm']
+  const paidRows = PAID.map((p) => latest[p]).filter(Boolean)
+
+  if (brandsLoading || connLoading) return <div className="muted">Loading…</div>
   if (!current) return (
-    <div className="card empty">
-      <h3>No brand yet</h3>
-      <p>Add a brand from the switcher above to begin. A new brand starts empty until you connect its accounts.</p>
-    </div>
+    <div className="card empty"><h3>No brand yet</h3><p>Add a brand from the switcher above to begin. A new brand starts empty until you connect its accounts.</p></div>
   )
 
-  const active = METRICS.find((m) => m.key === open)
+  function applyPreset(d) { setPreset(d); setRange(defaultRange(d)) }
+  function applyCustom() {
+    if (!custom.from || !custom.to || custom.from > custom.to) return
+    setPreset(0); setRange({ startDate: custom.from, endDate: custom.to })
+  }
+  const g = gsc || {}; const a = ga4 || {}
 
   return (
     <div>
-      <div className="pagehead">
-        <span className="eyebrow">Overview</span>
-        <h2>{current.name}</h2>
-        <p>{current.website || 'No website set'} · last 7 days</p>
-      </div>
+      <PageHead title={current.name} sub={`${current.website || 'No website set'} · ${ddmmmyy(range.startDate)} – ${ddmmmyy(range.endDate)}`} />
+      <DateBar preset={preset} onPreset={applyPreset} custom={custom} setCustom={setCustom} onCustom={applyCustom} />
 
-      <div className="metric-row">
-        {METRICS.map((m) => (
-          <button key={m.key} className={'metric' + (open === m.key ? ' sel' : '')} onClick={() => setOpen(open === m.key ? null : m.key)}>
-            <span className="metric-src">{m.src}</span>
-            <span className="metric-n">--</span>
-            <span className="metric-l">{m.label}</span>
-            <span className="metric-go">View →</span>
-          </button>
-        ))}
-      </div>
-
-      {active && (
-        <div className="drawer">
-          <div className="drawer-head">
-            <div><span className="eyebrow">{active.src}</span><h3>{active.label}</h3></div>
-            <button className="x" onClick={() => setOpen(null)}>✕</button>
-          </div>
-          <p className="muted">{active.detail}</p>
-          <div className="drawer-empty">No data yet — connect {active.src} for {current.name} on the Connections page.</div>
+      {!connected && (
+        <div className="card hint" style={{ marginTop: 14 }}>
+          Connect Google for {current.name} to fill the live numbers. <a className="link" href="/connections">Connections →</a>
         </div>
       )}
 
-      {!active && (
-        <div className="card hint">Tap any metric to drill in. Connect this brand's accounts on <b>Connections</b> to fill them.</div>
+      <h3 className="sech">Organic search</h3>
+      <div className="metric-row">
+        <Metric src="Search Console" n={int(g.clicks)} l="Search clicks" onClick={() => navigate('/analytics')} />
+        <Metric src="Search Console" n={int(g.impressions)} l="Impressions" onClick={() => navigate('/analytics')} />
+        <Metric src="GA4" n={int(a.activeUsers)} l="Active users" onClick={() => navigate('/analytics')} />
+        <Metric src="GA4" n={int(a.sessions)} l="Sessions" onClick={() => navigate('/analytics')} />
+      </div>
+
+      <h3 className="sech">Conversions</h3>
+      <div className="metric-row">
+        {leads !== null
+          ? <Metric src="GA4" n={int(leads)} l="Website leads" onClick={() => navigate('/leads')} />
+          : <Metric src="GA4" n={int(a.keyEvents)} l="Key events" onClick={() => navigate('/leads')} />}
+        <Metric src="GA4" n={pct(a.engagementRate)} l="Engagement rate" onClick={() => navigate('/analytics')} />
+        <Metric src="Imported" n={crm ? int(crm.metrics.qualified_leads ?? crm.metrics.inbound_leads) : '--'} l="CRM leads" onClick={() => navigate('/integrations')} />
+        <Metric src="Imported" n={paidRows.length ? int(paidRows.reduce((s, r) => s + (Number(r.metrics.spend) || 0), 0)) : '--'} l="Paid spend" onClick={() => navigate('/integrations')} />
+      </div>
+
+      {(crm || paidRows.length > 0) && (
+        <div className="card" style={{ marginTop: 18 }}>
+          <div className="drawer-head"><h3>Imported reports (latest per source)</h3></div>
+          <Table
+            head={['Source', 'Period', 'Key figures']}
+            rows={[...paidRows, crm].filter(Boolean).map((s) => [
+              label(s.provider), `${s.start_date} → ${s.end_date}`,
+              Object.entries(s.metrics || {}).slice(0, 4).map(([k, v]) => `${label(k)} ${int(v)}`).join(', '),
+            ])}
+          />
+          <p className="muted">Imported figures cover their own exact period and aren't merged across periods or currencies.</p>
+        </div>
       )}
+
+      {busy && <div className="muted">Loading live numbers…</div>}
     </div>
   )
 }

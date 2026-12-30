@@ -5,6 +5,8 @@ import Shell from './components/Shell.jsx'
 import Overview from './pages/Overview.jsx'
 import Analytics from './pages/Analytics.jsx'
 import Engagement from './pages/Engagement.jsx'
+import LeadMapping from './pages/LeadMapping.jsx'
+import Monitoring from './pages/Monitoring.jsx'
 import Rankings from './pages/Rankings.jsx'
 import Pages from './pages/Pages.jsx'
 import Technical from './pages/Technical.jsx'
@@ -31,6 +33,8 @@ export default function App() {
         <Route path="/" element={<Overview />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/engagement" element={<Engagement />} />
+        <Route path="/leads" element={<LeadMapping />} />
+        <Route path="/monitor" element={<Monitoring />} />
         <Route path="/rankings" element={<Rankings />} />
         <Route path="/pages" element={<Pages />} />
         <Route path="/technical" element={<Technical />} />

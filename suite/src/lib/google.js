@@ -137,6 +137,31 @@ export async function ga4LandingPages(brandId, property, startDate, endDate, lim
   return (j.rows || []).map((r) => ({ page: r.dimensionValues[0].value, sessions: num(r.metricValues[0].value), activeUsers: num(r.metricValues[1].value) }))
 }
 
+// Discover GA4 event names + counts for the range (for lead mapping).
+export async function ga4EventNames(brandId, property, startDate, endDate, limit = 100) {
+  const j = await proxy(brandId, ga4Url(property), {
+    dateRanges: [{ startDate, endDate }],
+    dimensions: [{ name: 'eventName' }],
+    metrics: [{ name: 'eventCount' }],
+    orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }],
+    limit,
+  })
+  return (j.rows || []).map((r) => ({ event: r.dimensionValues[0].value, count: num(r.metricValues[0].value) }))
+}
+
+// Count the mapped lead events (sum of eventCount for the chosen event names).
+export async function ga4Leads(brandId, property, startDate, endDate, eventNames) {
+  if (!eventNames || eventNames.length === 0) return null
+  const j = await proxy(brandId, ga4Url(property), {
+    dateRanges: [{ startDate, endDate }],
+    dimensions: [{ name: 'eventName' }],
+    metrics: [{ name: 'eventCount' }],
+    dimensionFilter: { filter: { fieldName: 'eventName', inListFilter: { values: eventNames } } },
+  })
+  if (!j.rows || j.rows.length === 0) return 0
+  return j.rows.reduce((s, r) => s + (num(r.metricValues[0].value) || 0), 0)
+}
+
 // Site-level engagement totals (distinct active users are NOT summable from per-page rows).
 export async function ga4EngagementTotals(brandId, property, startDate, endDate, channel) {
   const body = {
