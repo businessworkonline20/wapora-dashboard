@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useBrands } from '../lib/brand.jsx'
 import { useConnection } from '../lib/hooks'
-import { defaultRange, ddmmmyy, gscQueryPage } from '../lib/google'
+import { useDates } from '../lib/dates.jsx'
+import SetupPicker from '../components/SetupPicker.jsx'
+import { ddmmmyy, gscQueryPage } from '../lib/google'
 import { PageHead, Metric, Table, DateBar, ConnectFirst, int, pct, pos } from '../components/ui.jsx'
 
 const BANDS = [
@@ -19,11 +21,9 @@ const SORTS = [
 
 export default function Rankings() {
   const { current } = useBrands()
-  const { conn, loading } = useConnection(current, 'google')
+  const { conn, loading, reload } = useConnection(current, 'google')
   const [sp] = useSearchParams()
-  const [range, setRange] = useState(() => defaultRange(28))
-  const [preset, setPreset] = useState(28)
-  const [custom, setCustom] = useState({ from: range.startDate, to: range.endDate })
+  const { range } = useDates()
   const [q, setQ] = useState(''); const [pg, setPg] = useState(''); const [exact, setExact] = useState(false)
   const [band, setBand] = useState('all'); const [sort, setSort] = useState('clicks')
   const [rows, setRows] = useState(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState('')
@@ -47,16 +47,15 @@ export default function Rankings() {
     if (qp || pp) { setQ(qp); setPg(pp); setExact(ex); run(qp, pp, ex, range) }
   }, [site])
 
+  // re-run the current search when the shared date range changes
+  useEffect(() => { if (rows) run(q, pg, exact, range) }, [range.startDate, range.endDate])
+
   if (!current) return <div className="card empty"><h3>No brand selected</h3><p>Pick or add a brand first.</p></div>
   if (loading) return <div className="muted">Loading…</div>
-  if (!conn || conn.status !== 'connected' || !site) return <ConnectFirst brand={current} what="rankings" />
+  if (!conn || conn.status !== 'connected') return <ConnectFirst brand={current} what="rankings" />
+  if (!conn.config?.gsc_site || !conn.config?.ga4_property) return <SetupPicker brand={current} onSaved={reload} />
 
   function search(r = range) { return run(q, pg, exact, r) }
-  function applyPreset(d) { setPreset(d); const r = defaultRange(d); setRange(r); if (rows) search(r) }
-  function applyCustom() {
-    if (!custom.from || !custom.to || custom.from > custom.to) return
-    setPreset(0); const r = { startDate: custom.from, endDate: custom.to }; setRange(r); if (rows) search(r)
-  }
   // click a result row to re-search that keyword
   function reSearch(i) { const row = filtered[i]; if (!row) return; setQ(row.query); setPg(''); setExact(false); run(row.query, '', false, range) }
 
@@ -75,7 +74,7 @@ export default function Rankings() {
   return (
     <div>
       <PageHead title="Rankings explorer" sub={`${current.name} · ${ddmmmyy(range.startDate)} – ${ddmmmyy(range.endDate)}`} />
-      <DateBar preset={preset} onPreset={applyPreset} custom={custom} setCustom={setCustom} onCustom={applyCustom} />
+      <DateBar />
 
       <div className="card" style={{ marginTop: 14 }}>
         <div className="filters">

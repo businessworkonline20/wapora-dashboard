@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth.jsx'
 import { BrandProvider, useBrands } from '../lib/brand.jsx'
+import { DatesProvider } from '../lib/dates.jsx'
 import AddBrandModal from './AddBrandModal.jsx'
 import { isDemo, setDemo } from '../lib/demo'
 
@@ -50,7 +51,7 @@ const NAV = [
     group: 'Setup',
     items: [
       { to: '/connections', label: 'Connections' },
-      { to: '/integrations', label: 'Integrations' },
+      { to: '/integrations', label: 'Imports' },
     ],
   },
 ]
@@ -131,6 +132,7 @@ export default function Shell({ children }) {
   const [navOpen, setNavOpen] = useState(false)
   return (
     <BrandProvider>
+      <DatesProvider>
       <div className="app">
         <Sidebar mobileOpen={navOpen} onNavigate={() => setNavOpen(false)} />
         {navOpen && <div className="nav-backdrop" onClick={() => setNavOpen(false)} />}
@@ -147,6 +149,7 @@ export default function Shell({ children }) {
           </main>
         </div>
       </div>
+      </DatesProvider>
     </BrandProvider>
   )
 }

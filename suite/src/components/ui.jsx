@@ -1,6 +1,8 @@
 // Shared UI used across every module. Keeps formatting and the clickable-card /
 // table / chart behaviour consistent, per the spec's universal card contract.
+import { useState } from 'react'
 import { ddmmmyy } from '../lib/google'
+import { useDates } from '../lib/dates'
 
 // number formatting — dash for unavailable, keep a real measured zero
 export const dash = (v) => (v === null || v === undefined || Number.isNaN(v) ? '--' : v)
@@ -63,16 +65,19 @@ export function Chart({ rows, metric, label }) {
 }
 
 const PRESETS = [{ d: 7, l: 'Last 7 days' }, { d: 28, l: 'Last 28 days' }, { d: 90, l: 'Last 90 days' }]
-export function DateBar({ preset, onPreset, custom, setCustom, onCustom }) {
+// Self-contained: reads the shared reporting range. Changing it here updates every module.
+export function DateBar() {
+  const { preset, range, applyPreset, applyCustom } = useDates()
+  const [custom, setCustom] = useState({ from: range.startDate, to: range.endDate })
   return (
     <div className="daterow">
       {PRESETS.map((p) => (
-        <button key={p.d} className={'chip' + (preset === p.d ? ' on' : '')} onClick={() => onPreset(p.d)}>{p.l}</button>
+        <button key={p.d} className={'chip' + (preset === p.d ? ' on' : '')} onClick={() => applyPreset(p.d)}>{p.l}</button>
       ))}
       <span className="custom">
         <input type="date" value={custom.from} max={custom.to} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
         <input type="date" value={custom.to} min={custom.from} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
-        <button className={'chip' + (preset === 0 ? ' on' : '')} onClick={onCustom}>Apply</button>
+        <button className={'chip' + (preset === 0 ? ' on' : '')} onClick={() => applyCustom(custom.from, custom.to)}>Apply</button>
       </span>
     </div>
   )

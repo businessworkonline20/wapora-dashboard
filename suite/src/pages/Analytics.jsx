@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useBrands } from '../lib/brand.jsx'
+import { useDates } from '../lib/dates.jsx'
+import { DateBar } from '../components/ui.jsx'
+import SetupPicker from '../components/SetupPicker.jsx'
 import { getConnection, saveConnectionConfig } from '../lib/data'
 import {
   defaultRange, ddmmmyy, iso,
@@ -20,8 +23,6 @@ const pos = (v) => (v === null || v === undefined ? '--' : v.toFixed(1))
 export default function Analytics() {
   const { current } = useBrands()
   const [conn, setConn] = useState(undefined) // undefined=loading, null=none
-  const [range, setRange] = useState(() => defaultRange(28))
-  const [preset, setPreset] = useState(28)
 
   useEffect(() => {
     if (!current) return
@@ -42,65 +43,21 @@ export default function Analytics() {
 
   const cfg = conn.config || {}
   if (!cfg.ga4_property || !cfg.gsc_site)
-    return <SetupPicker brand={current} conn={conn} onSaved={(c) => setConn({ ...conn, config: c })} />
+    return <SetupPicker brand={current} onSaved={(c) => setConn({ ...conn, config: c })} />
 
-  return <Report brand={current} cfg={cfg} range={range} setRange={setRange} preset={preset} setPreset={setPreset} />
+  return <Report brand={current} cfg={cfg} />
 }
 
 // ---------- property + site picker ----------
-function SetupPicker({ brand, onSaved }) {
-  const [props, setProps] = useState(null)
-  const [sites, setSites] = useState(null)
-  const [ga4, setGa4] = useState('')
-  const [gsc, setGsc] = useState('')
-  const [err, setErr] = useState('')
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    listGa4Properties(brand.id).then(setProps).catch((e) => { setProps([]); setErr(e.message) })
-    listGscSites(brand.id).then(setSites).catch((e) => { setSites([]); setErr(e.message) })
-  }, [brand.id])
-
-  async function save() {
-    setSaving(true); setErr('')
-    const { config, error } = await saveConnectionConfig(brand.id, 'google', { ga4_property: ga4, gsc_site: gsc })
-    setSaving(false)
-    if (error) setErr('Could not save. Try again.')
-    else onSaved(config)
-  }
-
-  return (
-    <div>
-      <div className="pagehead"><h2>Set up analytics</h2><p>Pick which property and site {brand.name} should report on.</p></div>
-      {err && <div className="banner err">{err}</div>}
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 4, maxWidth: 520 }}>
-        <label>GA4 property</label>
-        <select value={ga4} onChange={(e) => setGa4(e.target.value)}>
-          <option value="">{props === null ? 'Loading…' : 'Select a property'}</option>
-          {(props || []).map((p) => <option key={p.id} value={p.id}>{p.label} ({p.id})</option>)}
-        </select>
-        <label style={{ marginTop: 10 }}>Search Console site</label>
-        <select value={gsc} onChange={(e) => setGsc(e.target.value)}>
-          <option value="">{sites === null ? 'Loading…' : 'Select a site'}</option>
-          {(sites || []).map((s) => <option key={s.site} value={s.site}>{s.site}</option>)}
-        </select>
-        <button className="primary" style={{ marginTop: 16, alignSelf: 'flex-start' }} disabled={!ga4 || !gsc || saving} onClick={save}>
-          {saving ? 'Saving…' : 'Save and load analytics'}
-        </button>
-      </div>
-    </div>
-  )
-}
-
 // ---------- the report ----------
-function Report({ brand, cfg, range, setRange, preset, setPreset }) {
+function Report({ brand, cfg }) {
   const navigate = useNavigate()
+  const { range } = useDates()
   const [gsc, setGsc] = useState({ totals: null, byDate: [], queries: [] })
   const [ga4, setGa4] = useState({ totals: null, channels: [], pages: [] })
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
   const [focus, setFocus] = useState(null) // 'clicks'|'impressions'|'traffic'|'engagement'
-  const [custom, setCustom] = useState({ from: range.startDate, to: range.endDate })
   const daily = useRef(null); const queriesRef = useRef(null); const ga4Ref = useRef(null)
 
   useEffect(() => {
@@ -126,11 +83,6 @@ function Report({ brand, cfg, range, setRange, preset, setPreset }) {
     return () => { alive = false }
   }, [brand.id, cfg.gsc_site, cfg.ga4_property, range])
 
-  function applyPreset(d) { setPreset(d); setRange(defaultRange(d)) }
-  function applyCustom() {
-    if (!custom.from || !custom.to || custom.from > custom.to) return
-    setPreset(0); setRange({ startDate: custom.from, endDate: custom.to })
-  }
   function go(which, ref) { setFocus(which); ref?.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
 
   const t = gsc.totals || {}; const g = ga4.totals || {}
@@ -143,17 +95,8 @@ function Report({ brand, cfg, range, setRange, preset, setPreset }) {
         <p>{brand.name} · {ddmmmyy(range.startDate)} – {ddmmmyy(range.endDate)}</p>
       </div>
 
-      {/* date range */}
-      <div className="daterow">
-        {PRESETS.map((p) => (
-          <button key={p.d} className={'chip' + (preset === p.d ? ' on' : '')} onClick={() => applyPreset(p.d)}>{p.l}</button>
-        ))}
-        <span className="custom">
-          <input type="date" value={custom.from} max={custom.to} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
-          <input type="date" value={custom.to} min={custom.from} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
-          <button className={'chip' + (preset === 0 ? ' on' : '')} onClick={applyCustom}>Apply</button>
-        </span>
-      </div>
+      {/* date range (shared across the suite) */}
+      <DateBar />
 
       {err && <div className="banner err" style={{ marginTop: 14 }}>{err}</div>}
       {loading && <div className="muted">Loading analytics…</div>}

@@ -2,16 +2,16 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useBrands } from '../lib/brand.jsx'
 import { useConnection } from '../lib/hooks'
+import { useDates } from '../lib/dates.jsx'
+import SetupPicker from '../components/SetupPicker.jsx'
 import { defaultRange, ddmmmyy, gscPages, urlInspect } from '../lib/google'
 import { PageHead, Metric, DateBar, ConnectFirst, int, pct, pos } from '../components/ui.jsx'
 
 export default function Pages() {
   const { current } = useBrands()
   const navigate = useNavigate()
-  const { conn, loading } = useConnection(current, 'google')
-  const [range, setRange] = useState(() => defaultRange(28))
-  const [preset, setPreset] = useState(28)
-  const [custom, setCustom] = useState({ from: range.startDate, to: range.endDate })
+  const { conn, loading, reload } = useConnection(current, 'google')
+  const { range } = useDates()
   const [pages, setPages] = useState([])
   const [busy, setBusy] = useState(true)
   const [err, setErr] = useState('')
@@ -32,13 +32,9 @@ export default function Pages() {
 
   if (!current) return <div className="card empty"><h3>No brand selected</h3><p>Pick or add a brand first.</p></div>
   if (loading) return <div className="muted">Loading…</div>
-  if (!conn || conn.status !== 'connected' || !site) return <ConnectFirst brand={current} what="page inventory" />
+  if (!conn || conn.status !== 'connected') return <ConnectFirst brand={current} what="page inventory" />
+  if (!conn.config?.gsc_site || !conn.config?.ga4_property) return <SetupPicker brand={current} onSaved={reload} />
 
-  function applyPreset(d) { setPreset(d); setRange(defaultRange(d)) }
-  function applyCustom() {
-    if (!custom.from || !custom.to || custom.from > custom.to) return
-    setPreset(0); setRange({ startDate: custom.from, endDate: custom.to })
-  }
   async function inspect(page) {
     setInsp((s) => ({ ...s, [page]: 'loading' })); setOpen(page)
     try { const r = await urlInspect(current.id, site, page); setInsp((s) => ({ ...s, [page]: r })) }
@@ -54,7 +50,7 @@ export default function Pages() {
   return (
     <div>
       <PageHead title="Pages & indexing" sub={`${current.name} · ${ddmmmyy(range.startDate)} – ${ddmmmyy(range.endDate)}`} />
-      <DateBar preset={preset} onPreset={applyPreset} custom={custom} setCustom={setCustom} onCustom={applyCustom} />
+      <DateBar />
       {err && <div className="banner err" style={{ marginTop: 14 }}>{err}</div>}
 
       <div className="metric-row" style={{ marginTop: 18 }}>

@@ -66,9 +66,9 @@ export default function Integrations() {
 
   return (
     <div>
-      <PageHead title="Integrations" sub={`${current.name} · import aggregate reports`} />
+      <PageHead title="Import reports" sub={`${current.name} · bring in data from tools not connected directly`} />
       <p className="muted" style={{ marginTop: -8, marginBottom: 14 }}>
-        These adapters accept a normalized report you paste in — they don't fetch from the provider live. Use them for channels Wapora doesn't connect directly yet. Counts only, never names, emails or individual records.
+        For channels Wapora doesn't connect directly yet (LinkedIn Ads, Microsoft Ads, your CRM, email, WhatsApp, AI tools…), paste the totals for a date range here and they show up across the dashboard. Numbers only — never names, emails or individual records. This is manual entry, not a live connection.
       </p>
       {msg && <div className={'banner ' + (msg.type === 'ok' ? 'ok' : 'err')}>{msg.text}</div>}
 

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useBrands } from '../lib/brand.jsx'
 import { useConnection } from '../lib/hooks'
+import { useDates } from '../lib/dates.jsx'
+import SetupPicker from '../components/SetupPicker.jsx'
 import { listSnapshots, deleteBrand } from '../lib/data'
 import { defaultRange, ddmmmyy, gscTotals, ga4Totals, ga4Leads } from '../lib/google'
 import { PageHead, Metric, Table, DateBar, int, pct } from '../components/ui.jsx'
@@ -11,11 +13,9 @@ const label = (k) => k.replace(/_/g, ' ')
 
 export default function Overview() {
   const { current, loading: brandsLoading } = useBrands()
-  const { conn, loading: connLoading } = useConnection(current, 'google')
+  const { conn, loading: connLoading, reload } = useConnection(current, 'google')
   const navigate = useNavigate()
-  const [range, setRange] = useState(() => defaultRange(28))
-  const [preset, setPreset] = useState(28)
-  const [custom, setCustom] = useState({ from: range.startDate, to: range.endDate })
+  const { range } = useDates()
   const [gsc, setGsc] = useState(null)
   const [ga4, setGa4] = useState(null)
   const [leads, setLeads] = useState(null)
@@ -60,12 +60,9 @@ export default function Overview() {
   if (!current) return (
     <div className="card empty"><h3>No brand yet</h3><p>Add a brand from the switcher above to begin. A new brand starts empty until you connect its accounts.</p></div>
   )
+  if (conn && conn.status === 'connected' && (!conn.config?.gsc_site || !conn.config?.ga4_property))
+    return <SetupPicker brand={current} onSaved={reload} />
 
-  function applyPreset(d) { setPreset(d); setRange(defaultRange(d)) }
-  function applyCustom() {
-    if (!custom.from || !custom.to || custom.from > custom.to) return
-    setPreset(0); setRange({ startDate: custom.from, endDate: custom.to })
-  }
   const g = gsc || {}; const a = ga4 || {}
 
   async function removeBrand() {
@@ -80,7 +77,7 @@ export default function Overview() {
         <PageHead title={current.name} sub={`${current.website || 'No website set'} · ${ddmmmyy(range.startDate)} – ${ddmmmyy(range.endDate)}`} />
         <button className="mini danger" onClick={removeBrand}>Delete brand</button>
       </div>
-      <DateBar preset={preset} onPreset={applyPreset} custom={custom} setCustom={setCustom} onCustom={applyCustom} />
+      <DateBar />
 
       {!connected && (
         <div className="card hint" style={{ marginTop: 14 }}>

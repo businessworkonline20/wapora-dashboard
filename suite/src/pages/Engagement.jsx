@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useBrands } from '../lib/brand.jsx'
 import { useConnection } from '../lib/hooks'
+import { useDates } from '../lib/dates.jsx'
+import SetupPicker from '../components/SetupPicker.jsx'
 import { defaultRange, ddmmmyy, ga4Engagement, ga4EngagementTotals } from '../lib/google'
 import { PageHead, Metric, Table, DateBar, ConnectFirst, int, secs } from '../components/ui.jsx'
 
@@ -13,10 +15,8 @@ const SORTS = [
 
 export default function Engagement() {
   const { current } = useBrands()
-  const { conn, loading } = useConnection(current, 'google')
-  const [range, setRange] = useState(() => defaultRange(28))
-  const [preset, setPreset] = useState(28)
-  const [custom, setCustom] = useState({ from: range.startDate, to: range.endDate })
+  const { conn, loading, reload } = useConnection(current, 'google')
+  const { range } = useDates()
   const [sp] = useSearchParams()
   const [channel, setChannel] = useState(() => { const c = sp.get('channel'); return c && CHANNELS.includes(c) ? c : 'All channels' })
   const [sort, setSort] = useState('views')
@@ -48,13 +48,9 @@ export default function Engagement() {
 
   if (!current) return <div className="card empty"><h3>No brand selected</h3><p>Pick or add a brand first.</p></div>
   if (loading) return <div className="muted">Loading…</div>
-  if (!conn || conn.status !== 'connected' || !prop) return <ConnectFirst brand={current} what="page engagement" />
+  if (!conn || conn.status !== 'connected') return <ConnectFirst brand={current} what="page engagement" />
+  if (!prop) return <SetupPicker brand={current} onSaved={reload} />
 
-  function applyPreset(d) { setPreset(d); setRange(defaultRange(d)) }
-  function applyCustom() {
-    if (!custom.from || !custom.to || custom.from > custom.to) return
-    setPreset(0); setRange({ startDate: custom.from, endDate: custom.to })
-  }
 
   const view = useMemo(() => {
     const f = q.trim() ? rows.filter((r) => r.page.toLowerCase().includes(q.trim().toLowerCase())) : rows
@@ -65,7 +61,7 @@ export default function Engagement() {
   return (
     <div>
       <PageHead title="Page engagement" sub={`${current.name} · ${ddmmmyy(range.startDate)} – ${ddmmmyy(range.endDate)}`} />
-      <DateBar preset={preset} onPreset={applyPreset} custom={custom} setCustom={setCustom} onCustom={applyCustom} />
+      <DateBar />
       {err && <div className="banner err" style={{ marginTop: 14 }}>{err}</div>}
 
       <div className="metric-row" style={{ marginTop: 18 }}>

@@ -19,7 +19,7 @@ export default function GoogleAds() {
         <p className="muted">Reporting is read-only. Once the developer token is approved I'll wire per-brand connect here, the same way Analytics works.</p>
       </div>
       <div className="card hint" style={{ marginTop: 16 }}>
-        Until then, you can pull spend, clicks and conversions in through <Link className="link" to="/integrations">Integrations → Other paid / LinkedIn / Microsoft</Link> as normalized reports.
+        Until then, you can pull spend, clicks and conversions in through <Link className="link" to="/integrations">Imports → Other paid, LinkedIn or Microsoft</Link> as normalized reports.
       </div>
     </div>
   )

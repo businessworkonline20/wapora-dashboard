@@ -19,7 +19,7 @@ export default function MetaAds() {
         <p className="muted">Reporting is read-only (spend, impressions, reach, clicks, CTR, CPC, actions). Account reach is never summed across campaigns. I'll wire per-brand connect here once the Meta app has ads permissions.</p>
       </div>
       <div className="card hint" style={{ marginTop: 16 }}>
-        Until then, import Meta spend and results through <Link className="link" to="/integrations">Integrations → Other paid</Link> as normalized reports.
+        Until then, import Meta spend and results through <Link className="link" to="/integrations">Imports → Other paid</Link> as normalized reports.
       </div>
     </div>
   )
