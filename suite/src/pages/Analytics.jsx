@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useBrands } from '../lib/brand.jsx'
 import { getConnection, saveConnectionConfig } from '../lib/data'
 import {
@@ -94,6 +94,7 @@ function SetupPicker({ brand, onSaved }) {
 
 // ---------- the report ----------
 function Report({ brand, cfg, range, setRange, preset, setPreset }) {
+  const navigate = useNavigate()
   const [gsc, setGsc] = useState({ totals: null, byDate: [], queries: [] })
   const [ga4, setGa4] = useState({ totals: null, channels: [], pages: [] })
   const [loading, setLoading] = useState(true)
@@ -187,6 +188,7 @@ function Report({ brand, cfg, range, setRange, preset, setPreset }) {
         <Table
           head={['Query', 'Clicks', 'Impr.', 'CTR', 'Pos.']}
           rows={gsc.queries.map((r) => [r.query, int(r.clicks), int(r.impressions), pct(r.ctr), pos(r.position)])}
+          onRow={(i) => navigate('/rankings?q=' + encodeURIComponent(gsc.queries[i].query))}
           empty="No query data for this range."
         />
       </div>
@@ -194,11 +196,13 @@ function Report({ brand, cfg, range, setRange, preset, setPreset }) {
       {/* GA4 detail */}
       <div className="card" ref={ga4Ref} style={{ marginTop: 18 }}>
         <div className="drawer-head"><h3>Channels</h3></div>
-        <Table head={['Channel', 'Sessions', 'Key events']} rows={ga4.channels.map((r) => [r.channel, int(r.sessions), int(r.keyEvents)])} empty="No channel data." />
+        <Table head={['Channel', 'Sessions', 'Key events']} rows={ga4.channels.map((r) => [r.channel, int(r.sessions), int(r.keyEvents)])}
+          onRow={(i) => navigate('/engagement?channel=' + encodeURIComponent(ga4.channels[i].channel))} empty="No channel data." />
       </div>
       <div className="card" style={{ marginTop: 18 }}>
         <div className="drawer-head"><h3>Landing pages</h3></div>
-        <Table head={['Landing page', 'Sessions', 'Active users']} rows={ga4.pages.map((r) => [r.page, int(r.sessions), int(r.activeUsers)])} empty="No landing-page data." />
+        <Table head={['Landing page', 'Sessions', 'Active users']} rows={ga4.pages.map((r) => [r.page, int(r.sessions), int(r.activeUsers)])}
+          onRow={(i) => navigate('/rankings?page=' + encodeURIComponent(ga4.pages[i].page) + '&exact=1')} empty="No landing-page data." />
       </div>
     </div>
   )

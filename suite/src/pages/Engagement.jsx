@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useBrands } from '../lib/brand.jsx'
 import { useConnection } from '../lib/hooks'
 import { defaultRange, ddmmmyy, ga4Engagement, ga4EngagementTotals } from '../lib/google'
@@ -16,7 +17,8 @@ export default function Engagement() {
   const [range, setRange] = useState(() => defaultRange(28))
   const [preset, setPreset] = useState(28)
   const [custom, setCustom] = useState({ from: range.startDate, to: range.endDate })
-  const [channel, setChannel] = useState('All channels')
+  const [sp] = useSearchParams()
+  const [channel, setChannel] = useState(() => { const c = sp.get('channel'); return c && CHANNELS.includes(c) ? c : 'All channels' })
   const [sort, setSort] = useState('views')
   const [q, setQ] = useState('')
   const [totals, setTotals] = useState(null)

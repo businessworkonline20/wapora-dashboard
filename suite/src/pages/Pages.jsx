@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useBrands } from '../lib/brand.jsx'
 import { useConnection } from '../lib/hooks'
 import { defaultRange, ddmmmyy, gscPages, urlInspect } from '../lib/google'
@@ -6,6 +7,7 @@ import { PageHead, Metric, DateBar, ConnectFirst, int, pct, pos } from '../compo
 
 export default function Pages() {
   const { current } = useBrands()
+  const navigate = useNavigate()
   const { conn, loading } = useConnection(current, 'google')
   const [range, setRange] = useState(() => defaultRange(28))
   const [preset, setPreset] = useState(28)
@@ -76,7 +78,7 @@ export default function Pages() {
                   return (
                     <Fragment key={p.page}>
                       <tr>
-                        <td className="l" title={p.page}>{strip(p.page)}</td>
+                        <td className="l" title={'See keywords for ' + p.page}><a className="link" onClick={() => navigate('/rankings?page=' + encodeURIComponent(p.page) + '&exact=1')}>{strip(p.page)}</a></td>
                         <td className="r">{int(p.clicks)}</td>
                         <td className="r">{int(p.impressions)}</td>
                         <td className="r">{pos(p.position)}</td>
