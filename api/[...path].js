@@ -27,6 +27,13 @@ const IG_APP_SECRET = process.env.META_APP_SECRET || process.env.INSTAGRAM_APP_S
 const IG_REDIRECT   = process.env.INSTAGRAM_REDIRECT || (APP_URL + '/api/instagram/callback');
 const IG_SCOPES     = 'instagram_business_basic,instagram_business_manage_insights';
 
+// --- Meta Ads (Facebook Login, Marketing API, read-only) ---
+const META_APP_ID     = process.env.META_APP_ID || '';
+const META_APP_SECRET = process.env.META_APP_SECRET || '';
+const META_REDIRECT   = process.env.META_REDIRECT || (APP_URL + '/api/meta/callback');
+const META_SCOPES     = 'ads_read';
+const GRAPH           = 'https://graph.facebook.com/v21.0';
+
 const SVC = { apikey: SERVICE_KEY, Authorization: 'Bearer ' + SERVICE_KEY, 'Content-Type': 'application/json' };
 
 // ---------- auth + access helpers ----------
@@ -118,6 +125,13 @@ async function igTokenFor(brandId){
     } catch {}
   }
   return { token: t.access_token, conn };
+}
+async function metaTokenFor(brandId){
+  const conn = await getConnection(brandId, 'meta');
+  if(!conn) return { token: null, conn: null };
+  const t = await getSecret(conn.id);
+  if(!t || !t.access_token) return { token: null, conn };
+  return { token: t.access_token, conn, expiry: t.expiry };
 }
 
 async function readBody(req){
@@ -266,6 +280,97 @@ module.exports = async (req, res) => {
       return send(200, out);
     }
 
+    // ===================== META ADS (Facebook Login, Marketing API, read-only) =====================
+    if(path === 'meta/start'){
+      const body = await readBody(req);
+      const brandId = body.brand_id || u.searchParams.get('brand');
+      if(!META_APP_ID || !META_APP_SECRET) return send(200, { error: 'Meta app not configured yet. Add META_APP_ID and META_APP_SECRET.' });
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again to connect.' });
+      if(!(await userCanAccessBrand(user.token, brandId))) return send(403, { error: 'No access to this brand.' });
+      const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      res.setHeader('Set-Cookie', [
+        `metastate=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
+        `metabrand=${brandId}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`
+      ]);
+      const authUrl = 'https://www.facebook.com/v21.0/dialog/oauth?' + new URLSearchParams({
+        client_id: META_APP_ID, redirect_uri: META_REDIRECT, response_type: 'code', scope: META_SCOPES, state
+      });
+      return send(200, { url: authUrl });
+    }
+
+    if(path === 'meta/callback'){
+      const code = u.searchParams.get('code');
+      const state = u.searchParams.get('state');
+      const cookies = req.headers.cookie || '';
+      const sm = cookies.match(/metastate=([^;]+)/);
+      const bm = cookies.match(/metabrand=([^;]+)/);
+      const brandId = bm && bm[1];
+      const redirect = (ok, brand) => { res.statusCode = 302; res.setHeader('Location', APP_URL + '/connections?meta=' + (ok ? 'success' : 'error') + (brand ? '&brand=' + brand : '')); res.end(); };
+      if(!code || !state || !sm || sm[1] !== state || !brandId) return redirect(false);
+      const tr = await fetch(GRAPH + '/oauth/access_token?' + new URLSearchParams({ client_id: META_APP_ID, client_secret: META_APP_SECRET, redirect_uri: META_REDIRECT, code }));
+      const tj = await tr.json();
+      if(!tr.ok || !tj.access_token) return redirect(false, brandId);
+      const lr = await fetch(GRAPH + '/oauth/access_token?' + new URLSearchParams({ grant_type: 'fb_exchange_token', client_id: META_APP_ID, client_secret: META_APP_SECRET, fb_exchange_token: tj.access_token }));
+      const lj = await lr.json();
+      const token = (lr.ok && lj.access_token) ? lj.access_token : tj.access_token;
+      const expiry = Date.now() + ((lr.ok && lj.expires_in) ? lj.expires_in : 5184000) * 1000;
+      let accounts = [];
+      try {
+        const ar = await fetch(GRAPH + '/me/adaccounts?' + new URLSearchParams({ fields: 'account_id,name,currency,account_status', limit: '200', access_token: token }));
+        const aj = await ar.json();
+        if(ar.ok && Array.isArray(aj.data)) accounts = aj.data.map(a => ({ id: a.id, account_id: a.account_id, name: a.name || a.account_id, currency: a.currency || '', status: a.account_status }));
+      } catch {}
+      const conn = await upsertConnection(brandId, 'meta', { status: 'connected', account_label: accounts[0]?.name || 'Meta Ads', config: { accounts, selected_account: accounts[0]?.id || null } });
+      await setSecret(conn.id, { access_token: token, expiry });
+      return redirect(true, brandId);
+    }
+
+    if(path === 'meta/accounts'){
+      const body = await readBody(req);
+      const brandId = body.brand_id;
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again.' });
+      if(!(await userCanAccessBrand(user.token, brandId))) return send(403, { error: 'No access to this brand.' });
+      const { token } = await metaTokenFor(brandId);
+      if(!token) return send(401, { error: 'This brand is not connected to Meta yet.' });
+      const ar = await fetch(GRAPH + '/me/adaccounts?' + new URLSearchParams({ fields: 'account_id,name,currency,account_status', limit: '200', access_token: token }));
+      const aj = await ar.json();
+      if(!ar.ok) return send(ar.status, { error: (aj.error && aj.error.message) || 'Meta API error' });
+      const accounts = (aj.data || []).map(a => ({ id: a.id, account_id: a.account_id, name: a.name || a.account_id, currency: a.currency || '', status: a.account_status }));
+      return send(200, { accounts });
+    }
+
+    if(path === 'meta/insights'){
+      const body = await readBody(req);
+      const brandId = body.brand_id;
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again.' });
+      if(!(await userCanAccessBrand(user.token, brandId))) return send(403, { error: 'No access to this brand.' });
+      const { token } = await metaTokenFor(brandId);
+      if(!token) return send(401, { error: 'This brand is not connected to Meta yet.' });
+      const acct = body.account_id;
+      if(!acct) return send(400, { error: 'No ad account selected.' });
+      const level = ['account','campaign','adset','ad'].includes(body.level) ? body.level : 'campaign';
+      const params = new URLSearchParams({
+        level,
+        fields: 'campaign_name,spend,impressions,reach,clicks,ctr,cpc,cpm,actions',
+        time_range: JSON.stringify({ since: body.since, until: body.until }),
+        limit: '200', access_token: token
+      });
+      const ir = await fetch(GRAPH + '/' + acct + '/insights?' + params);
+      const ij = await ir.json();
+      if(!ir.ok) return send(ir.status, { error: (ij.error && ij.error.message) || 'Meta insights error' });
+      const RESULT = /lead|purchase|complete_registration|contact|submit_application|schedule|subscribe/i;
+      const rows = (ij.data || []).map(r => ({
+        campaign: r.campaign_name || acct,
+        spend: +r.spend || 0, impressions: +r.impressions || 0, reach: +r.reach || 0,
+        clicks: +r.clicks || 0, ctr: +r.ctr || 0, cpc: +r.cpc || 0, cpm: +r.cpm || 0,
+        results: (r.actions || []).reduce((n, a) => RESULT.test(a.action_type) ? n + (+a.value || 0) : n, 0)
+      }));
+      return send(200, { rows });
+    }
+
     // ===================== PageSpeed (no OAuth; public API, optional key) =====================
     if(path === 'speed'){
       const body = await readBody(req);
@@ -359,7 +464,7 @@ module.exports = async (req, res) => {
     }
 
     // ===================== misc =====================
-    if(path === 'health') return send(200, { ok: true, service: 'wapora-suite', google: !!CLIENT_SECRET, instagram: !!(IG_APP_ID && IG_APP_SECRET), store: !!SERVICE_KEY });
+    if(path === 'health') return send(200, { ok: true, service: 'wapora-suite', google: !!CLIENT_SECRET, instagram: !!(IG_APP_ID && IG_APP_SECRET), meta: !!(META_APP_ID && META_APP_SECRET), store: !!SERVICE_KEY });
 
     return send(200, { ok: true, status: 'not_configured', rows: [] });
   } catch (e) {

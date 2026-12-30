@@ -21,9 +21,9 @@ export default function Connections() {
   // Surface the result of a returning OAuth redirect (?oauth=success / ?ig=error).
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
-    const ok = q.get('oauth') || q.get('ig')
+    const ok = q.get('oauth') || q.get('ig') || q.get('meta')
     if (!ok) return
-    const which = q.get('oauth') ? 'Google' : 'Instagram'
+    const which = q.get('oauth') ? 'Google' : q.get('meta') ? 'Meta Ads' : 'Instagram'
     setMsg(ok === 'success' ? { type: 'ok', text: `${which} connected.` } : { type: 'err', text: `${which} connection failed. Try again.` })
     // clean the URL so a refresh doesn't repeat the toast
     window.history.replaceState({}, '', window.location.pathname)

@@ -55,6 +55,15 @@ export const DEMO = {
   ga4EngagementTotals: () => { const views = 18420, users = 9320, dur = views * 51; return { views, users, duration: dur, perUser: dur / users, perView: dur / views } },
   ga4EventNames: () => ([['page_view', 54200], ['session_start', 12004], ['scroll', 8300], ['generate_lead', 412], ['contact_form', 188], ['add_to_cart', 1420], ['view_item', 6100]].map(([event, count]) => ({ event, count }))),
   ga4Leads: () => 600,
+  metaAccounts: () => ([{ id: 'act_1001', account_id: '1001', name: 'Acme Retail Ads', currency: 'INR', status: 1 }]),
+  metaInsights: (level) => (level === 'account'
+    ? [{ campaign: 'Account', spend: 184200, impressions: 1240000, reach: 486000, clicks: 21400, ctr: 1.73, cpc: 8.6, cpm: 148, results: 1320 }]
+    : [
+        { campaign: 'Grocery - Conversions', spend: 86400, impressions: 540000, reach: 210000, clicks: 9800, ctr: 1.81, cpc: 8.8, cpm: 160, results: 740 },
+        { campaign: 'Pharmacy - Leads', spend: 52100, impressions: 361000, reach: 158000, clicks: 6100, ctr: 1.69, cpc: 8.5, cpm: 144, results: 410 },
+        { campaign: 'Brand Awareness', spend: 29300, impressions: 248000, reach: 142000, clicks: 3500, ctr: 1.41, cpc: 8.4, cpm: 118, results: 96 },
+        { campaign: 'Retargeting - Cart', spend: 16400, impressions: 91000, reach: 38000, clicks: 2000, ctr: 2.2, cpc: 8.2, cpm: 180, results: 74 },
+      ]),
   pagespeed: (strategy) => ({ strategy, url: 'https://acme.example', fetchTime: new Date().toISOString(),
     score: { performance: strategy === 'desktop' ? 94 : 72, seo: 92, accessibility: 88, bestPractices: 96 },
     metrics: { lcp: strategy === 'desktop' ? '1.4 s' : '2.9 s', tbt: strategy === 'desktop' ? '40 ms' : '220 ms', cls: '0.02', fcp: strategy === 'desktop' ? '0.9 s' : '1.8 s', si: strategy === 'desktop' ? '1.6 s' : '3.4 s' },
