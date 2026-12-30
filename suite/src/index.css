@@ -259,3 +259,12 @@ button{font:inherit;cursor:pointer}
   body{background:#fff;color:#000}
 }
 @media(max-width:640px){.form-row3{grid-template-columns:1fr}}
+
+/* light theme */
+[data-theme="light"]{
+  --bg:#f3f6f4; --panel:#ffffff; --panel2:#eef2f0; --line:#dce5e0;
+  --text:#132019; --muted:#5d7268; --teal:#0f9e62; --teal-d:#0b7d4f;
+}
+[data-theme="light"] body{background:var(--bg);color:var(--text)}
+.themebtn{background:var(--panel2);border:1px solid var(--line);color:var(--text);width:34px;height:34px;border-radius:9px;cursor:pointer;font-size:15px;line-height:1;margin-right:8px}
+.themebtn:hover{border-color:var(--teal)}

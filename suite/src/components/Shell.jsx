@@ -5,6 +5,13 @@ import { BrandProvider, useBrands } from '../lib/brand.jsx'
 import { DatesProvider } from '../lib/dates.jsx'
 import AddBrandModal from './AddBrandModal.jsx'
 import { isDemo, setDemo } from '../lib/demo'
+import { getTheme, setTheme } from '../lib/theme'
+
+function ThemeToggle() {
+  const [t, setT] = useState(getTheme())
+  const flip = () => { const n = t === 'dark' ? 'light' : 'dark'; setTheme(n); setT(n) }
+  return <button className="themebtn" onClick={flip} title="Toggle light / dark" aria-label="Toggle theme">{t === 'dark' ? '☀' : '☾'}</button>
+}
 
 const NAV = [
   {
@@ -154,6 +161,7 @@ export default function Shell({ children }) {
             <button className="hamburger" aria-label="Menu" onClick={() => setNavOpen((o) => !o)}>☰</button>
             <BrandSwitcher />
             <div className="spacer" />
+            <ThemeToggle />
             <AccountMenu />
           </header>
           <main className="content">
