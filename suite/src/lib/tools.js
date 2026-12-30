@@ -18,3 +18,4 @@ async function authedPost(path, body) {
 export const runPageSpeed = (url, strategy) => isDemo() ? Promise.resolve(DEMO.pagespeed(strategy)) : authedPost('speed', { url, strategy })
 export const runAudit = (url) => isDemo() ? Promise.resolve(DEMO.audit()) : authedPost('audit', { url })
 export const runSitemap = (url) => isDemo() ? Promise.resolve(DEMO.sitemap()) : authedPost('sitemap', { url })
+export const discoverSitemap = (url) => isDemo() ? Promise.resolve({ found: true, urls: DEMO.sitemap_urls(), count: DEMO.sitemap_urls().length }) : authedPost('sitemap', { url })

@@ -175,6 +175,29 @@ export async function deleteRecord(id) {
   return { error }
 }
 
+// ---------- URL inventory + index inspections (Pages & indexing) ----------
+export async function listInspections(brandId) {
+  if (isDemo()) return { data: DEMO.inspections(), error: null }
+  const { data, error } = await supabase.from('url_inspections').select('*').eq('brand_id', brandId).order('updated_at', { ascending: false })
+  return { data: data || [], error }
+}
+// Add URLs to the inventory (sitemap discovery / manual add). Keeps existing inspection columns.
+export async function addTrackedUrls(brandId, urls, source) {
+  if (isDemo()) return { error: null }
+  if (!urls.length) return { error: null }
+  const now = new Date().toISOString()
+  const rows = urls.map((u) => ({ brand_id: brandId, url: u, source, updated_at: now }))
+  const { error } = await supabase.from('url_inspections').upsert(rows, { onConflict: 'brand_id,url' })
+  return { error }
+}
+// Save one inspection result (keeps source).
+export async function saveInspection(brandId, url, fields) {
+  if (isDemo()) return { error: null }
+  const row = { brand_id: brandId, url, ...fields, checked_at: new Date().toISOString(), updated_at: new Date().toISOString() }
+  const { error } = await supabase.from('url_inspections').upsert(row, { onConflict: 'brand_id,url' })
+  return { error }
+}
+
 // ---------- connector snapshots (imported aggregate reports) ----------
 export async function listSnapshots(brandId) {
   if (isDemo()) return { data: DEMO.snapshots(), error: null }

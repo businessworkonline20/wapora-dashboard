@@ -66,6 +66,23 @@ export const DEMO = {
     geo: [{ id: 'r3', kind, data: { platform: 'ChatGPT', prompt: 'best grocery delivery in Bangalore', mentioned: 'Yes', cited: 'No', notes: 'Listed 3rd after two competitors.' }, created_at: new Date().toISOString() }],
     task: [{ id: 'r4', kind, data: { task: 'Launch festive offers campaign', priority: 'High', status: 'In progress', notes: 'Creatives ready; schedule for weekend.' }, created_at: new Date().toISOString() }],
   }[kind] || []),
+  inspections: () => {
+    const now = Date.now()
+    const rows = [
+      ['https://acme.example/', 'both', 'PASS', 'Submitted and indexed'],
+      ['https://acme.example/offers', 'sitemap', 'PASS', 'Submitted and indexed'],
+      ['https://acme.example/vegetables', 'sitemap', 'PASS', 'Submitted and indexed'],
+      ['https://acme.example/plans', 'search', 'NEUTRAL', 'Crawled - currently not indexed'],
+      ['https://acme.example/bangalore', 'sitemap', 'NEUTRAL', 'Duplicate, Google chose different canonical than user'],
+      ['https://acme.example/about', 'manual', null, null],
+    ]
+    return rows.map(([url, source, verdict, coverage], i) => ({
+      id: 'insp' + i, url, source, verdict, coverage, robots: verdict ? 'ALLOWED' : null,
+      last_crawl: verdict ? new Date(now - (i + 2) * 864e5).toISOString() : null,
+      checked_at: verdict ? new Date(now - 864e5).toISOString() : null,
+    }))
+  },
+  sitemap_urls: () => DEMO.gscPages().map((p) => p.page).concat(['https://acme.example/contact', 'https://acme.example/faq']),
   adminStats: () => ({ clients: 6, brands: 14, agents: 9 }),
   clientsDetail: () => {
     const c = (name, brands, agents, active, isAdmin) => ({ id: name, name, isAdmin: !!isAdmin, agents, activeNow: active,

@@ -339,11 +339,23 @@ module.exports = async (req, res) => {
       let base; try { base = new URL(body.url); } catch { return send(400, { error: 'Enter a valid site URL.' }); }
       const candidate = body.url.replace(/\/+$/, '') + '/sitemap.xml';
       let r; try { r = await fetch(candidate, { headers: { 'User-Agent': 'WaporaBot/1.0' } }); } catch { return send(502, { error: 'Could not fetch sitemap.' }); }
-      if(!r.ok) return send(200, { found: false, status: r.status, count: 0, sitemapUrl: candidate });
+      if(!r.ok) return send(200, { found: false, status: r.status, count: 0, sitemapUrl: candidate, urls: [] });
       const xml = await r.text();
-      const locs = (xml.match(/<loc>/gi) || []).length;
+      const extract = (x) => (x.match(/<loc>\s*([^<\s]+)\s*<\/loc>/gi) || []).map(m => m.replace(/<\/?loc>/gi, '').trim());
       const isIndex = /<sitemapindex/i.test(xml);
-      return send(200, { found: true, status: r.status, sitemapUrl: candidate, count: locs, isIndex });
+      let urls = [];
+      if(isIndex){
+        const children = extract(xml).slice(0, 15); // follow child sitemaps (cap)
+        for(const child of children){
+          if(urls.length >= 5000) break;
+          try { const cr = await fetch(child, { headers: { 'User-Agent': 'WaporaBot/1.0' } }); if(cr.ok) urls = urls.concat(extract(await cr.text())); } catch {}
+        }
+      } else {
+        urls = extract(xml);
+      }
+      // de-dupe + cap
+      urls = Array.from(new Set(urls)).slice(0, 5000);
+      return send(200, { found: true, status: r.status, sitemapUrl: candidate, count: urls.length, isIndex, urls });
     }
 
     // ===================== misc =====================
