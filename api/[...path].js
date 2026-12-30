@@ -18,7 +18,10 @@ const SERVICE_KEY   = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const ANON_KEY      = process.env.SUPABASE_ANON_KEY    || 'sb_publishable_JUoZ1HKaaWNuCYMwf5irSQ_1blBtJ6u';
 const APP_URL       = process.env.APP_URL              || 'https://dashboard.wapora.in';
 const REDIRECT_URI  = process.env.OAUTH_REDIRECT       || (APP_URL + '/api/oauth/callback');
-const SCOPES        = 'https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/webmasters.readonly';
+const SCOPES        = 'https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/adwords';
+const ADS_DEV_TOKEN = process.env.GOOGLE_ADS_DEVELOPER_TOKEN || '';
+const ADS_LOGIN_CID = (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID || '').replace(/-/g, '');
+const ADS_API       = 'https://googleads.googleapis.com/v18';
 const ALLOWED_HOSTS = ['analyticsdata.googleapis.com','analyticsadmin.googleapis.com','searchconsole.googleapis.com','www.googleapis.com','pagespeedonline.googleapis.com'];
 
 // --- Instagram (Instagram API with Instagram Login) ---
@@ -132,6 +135,12 @@ async function metaTokenFor(brandId){
   const t = await getSecret(conn.id);
   if(!t || !t.access_token) return { token: null, conn };
   return { token: t.access_token, conn, expiry: t.expiry };
+}
+function adsErr(j){
+  const e = Array.isArray(j) ? (j[0] && j[0].error) : (j && j.error);
+  if(e && e.message) return e.message;
+  if(e && e.details) return JSON.stringify(e.details).slice(0, 300);
+  try { return JSON.stringify(j).slice(0, 300); } catch { return 'Google Ads API error'; }
 }
 
 async function readBody(req){
@@ -371,6 +380,76 @@ module.exports = async (req, res) => {
       return send(200, { rows });
     }
 
+    // ===================== GOOGLE ADS (reuses the brand's Google OAuth + a developer token) =====================
+    if(path === 'googleads/customers'){
+      const body = await readBody(req);
+      const brandId = body.brand_id;
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again.' });
+      if(!(await userCanAccessBrand(user.token, brandId))) return send(403, { error: 'No access to this brand.' });
+      if(!ADS_DEV_TOKEN) return send(200, { error: 'Google Ads developer token not configured. Add GOOGLE_ADS_DEVELOPER_TOKEN.' });
+      let token;
+      try { token = await googleTokenFor(brandId); } catch(e){ return send(401, { error: String(e.message || e) }); }
+      if(!token) return send(401, { error: 'This brand is not connected to Google yet.' });
+      const headers = { Authorization: 'Bearer ' + token, 'developer-token': ADS_DEV_TOKEN, 'Content-Type': 'application/json' };
+      if(ADS_LOGIN_CID) headers['login-customer-id'] = ADS_LOGIN_CID;
+      const lr = await fetch(ADS_API + '/customers:listAccessibleCustomers', { headers });
+      const lj = await lr.json();
+      if(!lr.ok) return send(lr.status, { error: adsErr(lj) });
+      const ids = (lj.resourceNames || []).map(r => r.split('/')[1]);
+      const accounts = [];
+      for(const id of ids.slice(0, 50)){
+        let name = id, currency = '';
+        try {
+          const sr = await fetch(ADS_API + '/customers/' + id + '/googleAds:search', {
+            method: 'POST',
+            headers: { ...headers, 'login-customer-id': ADS_LOGIN_CID || id },
+            body: JSON.stringify({ query: 'SELECT customer.descriptive_name, customer.currency_code FROM customer LIMIT 1' })
+          });
+          const sj = await sr.json();
+          const c = sj.results && sj.results[0] && sj.results[0].customer;
+          if(c){ name = c.descriptiveName || id; currency = c.currencyCode || ''; }
+        } catch {}
+        accounts.push({ id, name, currency });
+      }
+      return send(200, { accounts });
+    }
+
+    if(path === 'googleads/insights'){
+      const body = await readBody(req);
+      const brandId = body.brand_id;
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again.' });
+      if(!(await userCanAccessBrand(user.token, brandId))) return send(403, { error: 'No access to this brand.' });
+      if(!ADS_DEV_TOKEN) return send(200, { error: 'Google Ads developer token not configured.' });
+      const cid = (body.customer_id || '').replace(/-/g, '');
+      if(!cid) return send(400, { error: 'No Google Ads account selected.' });
+      let token;
+      try { token = await googleTokenFor(brandId); } catch(e){ return send(401, { error: String(e.message || e) }); }
+      if(!token) return send(401, { error: 'This brand is not connected to Google yet.' });
+      const headers = { Authorization: 'Bearer ' + token, 'developer-token': ADS_DEV_TOKEN, 'login-customer-id': ADS_LOGIN_CID || cid, 'Content-Type': 'application/json' };
+      const q = `SELECT campaign.name, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions, metrics.conversions_value FROM campaign WHERE segments.date BETWEEN '${body.since}' AND '${body.until}'`;
+      const sr = await fetch(ADS_API + '/customers/' + cid + '/googleAds:searchStream', { method: 'POST', headers, body: JSON.stringify({ query: q }) });
+      const sj = await sr.json();
+      if(!sr.ok) return send(sr.status, { error: adsErr(sj) });
+      const batches = Array.isArray(sj) ? sj : [sj];
+      const agg = {};
+      for(const b of batches){
+        for(const row of (b.results || [])){
+          const name = (row.campaign && row.campaign.name) || '(unknown)';
+          const m = row.metrics || {};
+          const a = agg[name] || (agg[name] = { campaign: name, cost: 0, impressions: 0, clicks: 0, conversions: 0, convValue: 0 });
+          a.cost += (+m.costMicros || 0) / 1e6;
+          a.impressions += +m.impressions || 0;
+          a.clicks += +m.clicks || 0;
+          a.conversions += +m.conversions || 0;
+          a.convValue += +m.conversionsValue || 0;
+        }
+      }
+      const rows = Object.values(agg).map(a => ({ ...a, ctr: a.impressions ? a.clicks / a.impressions : 0, cpc: a.clicks ? a.cost / a.clicks : 0 }));
+      return send(200, { rows });
+    }
+
     // ===================== PageSpeed (no OAuth; public API, optional key) =====================
     if(path === 'speed'){
       const body = await readBody(req);
@@ -464,7 +543,7 @@ module.exports = async (req, res) => {
     }
 
     // ===================== misc =====================
-    if(path === 'health') return send(200, { ok: true, service: 'wapora-suite', google: !!CLIENT_SECRET, instagram: !!(IG_APP_ID && IG_APP_SECRET), meta: !!(META_APP_ID && META_APP_SECRET), store: !!SERVICE_KEY });
+    if(path === 'health') return send(200, { ok: true, service: 'wapora-suite', google: !!CLIENT_SECRET, instagram: !!(IG_APP_ID && IG_APP_SECRET), meta: !!(META_APP_ID && META_APP_SECRET), googleads: !!ADS_DEV_TOKEN, store: !!SERVICE_KEY });
 
     return send(200, { ok: true, status: 'not_configured', rows: [] });
   } catch (e) {

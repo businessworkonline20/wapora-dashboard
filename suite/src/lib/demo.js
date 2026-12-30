@@ -57,6 +57,13 @@ export const DEMO = {
   ga4EngagementTotals: () => { const views = 18420, users = 9320, dur = views * 51; return { views, users, duration: dur, perUser: dur / users, perView: dur / views } },
   ga4EventNames: () => ([['page_view', 54200], ['session_start', 12004], ['scroll', 8300], ['generate_lead', 412], ['contact_form', 188], ['add_to_cart', 1420], ['view_item', 6100]].map(([event, count]) => ({ event, count }))),
   ga4Leads: () => 600,
+  googleAdsCustomers: () => ([{ id: '7620153840', name: 'Acme Retail - Ads', currency: 'INR' }]),
+  googleAdsInsights: () => ([
+    { campaign: 'Search - Grocery Generic', cost: 61200, impressions: 318000, clicks: 11200, conversions: 540, convValue: 486000, ctr: 0.0352, cpc: 5.46 },
+    { campaign: 'Search - Brand', cost: 14800, impressions: 42000, clicks: 6400, conversions: 390, convValue: 702000, ctr: 0.1524, cpc: 2.31 },
+    { campaign: 'PMax - Pharmacy', cost: 38600, impressions: 512000, clicks: 7300, conversions: 288, convValue: 324000, ctr: 0.0143, cpc: 5.29 },
+    { campaign: 'Display - Remarketing', cost: 9400, impressions: 880000, clicks: 3100, conversions: 64, convValue: 83000, ctr: 0.0035, cpc: 3.03 },
+  ]),
   metaAccounts: () => ([{ id: 'act_1001', account_id: '1001', name: 'Acme Retail Ads', currency: 'INR', status: 1 }]),
   metaInsights: (level) => (level === 'account'
     ? [{ campaign: 'Account', spend: 184200, impressions: 1240000, reach: 486000, clicks: 21400, ctr: 1.73, cpc: 8.6, cpm: 148, results: 1320 }]
