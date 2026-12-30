@@ -10,6 +10,8 @@ import Insights from './pages/Insights.jsx'
 import TrackingHealth from './pages/TrackingHealth.jsx'
 import LeadIntel from './pages/LeadIntel.jsx'
 import ProductIntel from './pages/ProductIntel.jsx'
+import Budget from './pages/Budget.jsx'
+import Report from './pages/Report.jsx'
 import Analytics from './pages/Analytics.jsx'
 import Engagement from './pages/Engagement.jsx'
 import LeadMapping from './pages/LeadMapping.jsx'
@@ -46,6 +48,8 @@ export default function App() {
         <Route path="/tracking-health" element={<TrackingHealth />} />
         <Route path="/lead-intelligence" element={<LeadIntel />} />
         <Route path="/product-intelligence" element={<ProductIntel />} />
+        <Route path="/budget" element={<Budget />} />
+        <Route path="/report" element={<Report />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/engagement" element={<Engagement />} />
         <Route path="/leads" element={<LeadMapping />} />

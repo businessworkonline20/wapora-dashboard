@@ -40,6 +40,7 @@ const NAV = [
       { to: '/meta-ads', label: 'Meta Ads' },
       { to: '/lead-intelligence', label: 'Lead intelligence' },
       { to: '/product-intelligence', label: 'Product intelligence' },
+      { to: '/budget', label: 'Budget & targets' },
     ],
   },
   {
@@ -53,6 +54,7 @@ const NAV = [
   {
     group: 'Workspace',
     items: [
+      { to: '/report', label: 'Report builder' },
       { to: '/tasks', label: 'Tasks' },
       { to: '/monitor', label: 'Monitoring' },
     ],
