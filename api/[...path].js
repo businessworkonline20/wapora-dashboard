@@ -35,6 +35,7 @@ const META_APP_ID     = process.env.META_APP_ID || '';
 const META_APP_SECRET = process.env.META_APP_SECRET || '';
 const META_REDIRECT   = process.env.META_REDIRECT || (APP_URL + '/api/meta/callback');
 const META_SCOPES     = 'ads_read';
+const META_LOGIN_CONFIG_ID = process.env.META_LOGIN_CONFIG_ID || '';
 const GRAPH           = 'https://graph.facebook.com/v21.0';
 
 const SVC = { apikey: SERVICE_KEY, Authorization: 'Bearer ' + SERVICE_KEY, 'Content-Type': 'application/json' };
@@ -302,9 +303,11 @@ module.exports = async (req, res) => {
         `metastate=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
         `metabrand=${brandId}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`
       ]);
-      const authUrl = 'https://www.facebook.com/v21.0/dialog/oauth?' + new URLSearchParams({
-        client_id: META_APP_ID, redirect_uri: META_REDIRECT, response_type: 'code', scope: META_SCOPES, state
-      });
+      // Facebook Login for Business uses config_id (the config defines the permissions);
+      // fall back to scope-based login if no config id is set.
+      const p = { client_id: META_APP_ID, redirect_uri: META_REDIRECT, response_type: 'code', state };
+      if(META_LOGIN_CONFIG_ID) p.config_id = META_LOGIN_CONFIG_ID; else p.scope = META_SCOPES;
+      const authUrl = 'https://www.facebook.com/v21.0/dialog/oauth?' + new URLSearchParams(p);
       return send(200, { url: authUrl });
     }
 
