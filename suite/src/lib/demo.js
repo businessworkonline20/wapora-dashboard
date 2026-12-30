@@ -21,6 +21,8 @@ export const DEMO = {
   ],
   conn: { id: 'demo-conn', provider: 'google', status: 'connected', account_label: 'Demo Google account',
     config: { ga4_property: 'DEMO', gsc_site: 'sc-domain:acme.example', lead_events: ['generate_lead', 'contact_form'] } },
+  metaConn: { id: 'demo-meta', provider: 'meta', status: 'connected', account_label: 'Acme Retail Ads',
+    config: { accounts: [{ id: 'act_1001', account_id: '1001', name: 'Acme Retail Ads', currency: 'INR', status: 1 }], selected_account: 'act_1001' }, updated_at: new Date().toISOString() },
   connections: [
     { id: 'c1', provider: 'google', status: 'connected', account_label: 'Google Analytics + Search Console', config: {}, updated_at: new Date().toISOString() },
     { id: 'c2', provider: 'instagram', status: 'connected', account_label: '@acme.retail', config: { username: 'acme.retail' }, updated_at: new Date().toISOString() },

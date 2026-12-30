@@ -100,7 +100,7 @@ export async function adminStats() {
 
 // One connection row for a brand+provider (status/config; never tokens).
 export async function getConnection(brandId, provider) {
-  if (isDemo()) return { data: provider === "google" ? DEMO.conn : null, error: null }
+  if (isDemo()) return { data: provider === "google" ? DEMO.conn : provider === "meta" ? DEMO.metaConn : null, error: null }
   const { data, error } = await supabase
     .from('connections')
     .select('id,provider,status,account_label,config,updated_at')
