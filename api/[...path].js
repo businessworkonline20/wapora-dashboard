@@ -37,6 +37,13 @@ const META_APP_SECRET = process.env.META_APP_SECRET || '';
 const META_REDIRECT   = process.env.META_REDIRECT || (APP_URL + '/api/meta/callback');
 const META_SCOPES     = 'ads_read';
 const META_LOGIN_CONFIG_ID = process.env.META_LOGIN_CONFIG_ID || '';
+
+// --- Facebook Page (organic, its own standalone app, read-only) ---
+const FB_APP_ID     = process.env.FACEBOOK_APP_ID || '';
+const FB_APP_SECRET = process.env.FACEBOOK_APP_SECRET || '';
+const FB_REDIRECT   = process.env.FACEBOOK_REDIRECT || (APP_URL + '/api/facebook/callback');
+const FB_SCOPES     = 'pages_show_list,pages_read_engagement,read_insights';
+const FB_LOGIN_CONFIG_ID = process.env.FACEBOOK_LOGIN_CONFIG_ID || '';
 const GRAPH           = 'https://graph.facebook.com/v21.0';
 
 const SVC = { apikey: SERVICE_KEY, Authorization: 'Bearer ' + SERVICE_KEY, 'Content-Type': 'application/json' };
@@ -133,6 +140,13 @@ async function igTokenFor(brandId){
 }
 async function metaTokenFor(brandId){
   const conn = await getConnection(brandId, 'meta');
+  if(!conn) return { token: null, conn: null };
+  const t = await getSecret(conn.id);
+  if(!t || !t.access_token) return { token: null, conn };
+  return { token: t.access_token, conn, expiry: t.expiry };
+}
+async function fbTokenFor(brandId){
+  const conn = await getConnection(brandId, 'facebook');
   if(!conn) return { token: null, conn: null };
   const t = await getSecret(conn.id);
   if(!t || !t.access_token) return { token: null, conn };
@@ -384,6 +398,52 @@ module.exports = async (req, res) => {
       return send(200, { rows });
     }
 
+    // ===================== FACEBOOK PAGE (organic, standalone app, read-only) =====================
+    if(path === 'facebook/start'){
+      const body = await readBody(req);
+      const brandId = body.brand_id || u.searchParams.get('brand');
+      if(!FB_APP_ID || !FB_APP_SECRET) return send(200, { error: 'Facebook app not configured yet. Add FACEBOOK_APP_ID and FACEBOOK_APP_SECRET.' });
+      const user = await getUser(req);
+      if(!user) return send(401, { error: 'Sign in again to connect.' });
+      if(!(await userCanAccessBrand(user.token, brandId))) return send(403, { error: 'No access to this brand.' });
+      const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      res.setHeader('Set-Cookie', [
+        `fbstate=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
+        `fbbrand=${brandId}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`
+      ]);
+      const p = { client_id: FB_APP_ID, redirect_uri: FB_REDIRECT, response_type: 'code', state };
+      if(FB_LOGIN_CONFIG_ID) p.config_id = FB_LOGIN_CONFIG_ID; else p.scope = FB_SCOPES;
+      const authUrl = 'https://www.facebook.com/v21.0/dialog/oauth?' + new URLSearchParams(p);
+      return send(200, { url: authUrl });
+    }
+
+    if(path === 'facebook/callback'){
+      const code = u.searchParams.get('code');
+      const state = u.searchParams.get('state');
+      const cookies = req.headers.cookie || '';
+      const sm = cookies.match(/fbstate=([^;]+)/);
+      const bm = cookies.match(/fbbrand=([^;]+)/);
+      const brandId = bm && bm[1];
+      const redirect = (ok, brand) => { res.statusCode = 302; res.setHeader('Location', APP_URL + '/connections?facebook=' + (ok ? 'success' : 'error') + (brand ? '&brand=' + brand : '')); res.end(); };
+      if(!code || !state || !sm || sm[1] !== state || !brandId) return redirect(false);
+      const tr = await fetch(GRAPH + '/oauth/access_token?' + new URLSearchParams({ client_id: FB_APP_ID, client_secret: FB_APP_SECRET, redirect_uri: FB_REDIRECT, code }));
+      const tj = await tr.json();
+      if(!tr.ok || !tj.access_token) return redirect(false, brandId);
+      const lr = await fetch(GRAPH + '/oauth/access_token?' + new URLSearchParams({ grant_type: 'fb_exchange_token', client_id: FB_APP_ID, client_secret: FB_APP_SECRET, fb_exchange_token: tj.access_token }));
+      const lj = await lr.json();
+      const token = (lr.ok && lj.access_token) ? lj.access_token : tj.access_token;
+      const expiry = Date.now() + ((lr.ok && lj.expires_in) ? lj.expires_in : 5184000) * 1000;
+      let pages = [];
+      try {
+        const pr = await fetch(GRAPH + '/me/accounts?' + new URLSearchParams({ fields: 'id,name,category,followers_count,fan_count', limit: '100', access_token: token }));
+        const pj = await pr.json();
+        if(pr.ok && Array.isArray(pj.data)) pages = pj.data.map(p => ({ id: p.id, name: p.name || p.id, category: p.category || '', followers: p.followers_count || p.fan_count || 0 }));
+      } catch {}
+      const conn = await upsertConnection(brandId, 'facebook', { status: 'connected', account_label: pages[0]?.name || 'Facebook', config: { pages, selected_page: pages[0]?.id || null } });
+      await setSecret(conn.id, { access_token: token, expiry });
+      return redirect(true, brandId);
+    }
+
     // ===================== GOOGLE ADS (reuses the brand's Google OAuth + a developer token) =====================
     if(path === 'googleads/customers'){
       const body = await readBody(req);
@@ -547,7 +607,7 @@ module.exports = async (req, res) => {
     }
 
     // ===================== misc =====================
-    if(path === 'health') return send(200, { ok: true, service: 'wapora-suite', google: !!CLIENT_SECRET, instagram: !!(IG_APP_ID && IG_APP_SECRET), meta: !!(META_APP_ID && META_APP_SECRET), googleads: !!ADS_DEV_TOKEN, store: !!SERVICE_KEY });
+    if(path === 'health') return send(200, { ok: true, service: 'wapora-suite', google: !!CLIENT_SECRET, instagram: !!(IG_APP_ID && IG_APP_SECRET), meta: !!(META_APP_ID && META_APP_SECRET), facebook: !!(FB_APP_ID && FB_APP_SECRET), googleads: !!ADS_DEV_TOKEN, store: !!SERVICE_KEY });
 
     return send(200, { ok: true, status: 'not_configured', rows: [] });
   } catch (e) {

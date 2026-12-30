@@ -134,7 +134,7 @@ export async function startConnect(provider, brandId) {
   const { data: { session } } = await supabase.auth.getSession()
   const token = session?.access_token
   if (!token) return { error: 'Please sign in again.' }
-  const path = provider === 'google' ? 'oauth/start' : provider === 'instagram' ? 'instagram/start' : provider === 'meta' ? 'meta/start' : null
+  const path = provider === 'google' ? 'oauth/start' : provider === 'instagram' ? 'instagram/start' : provider === 'meta' ? 'meta/start' : provider === 'facebook' ? 'facebook/start' : null
   if (!path) return { error: 'Coming soon.' }
   try {
     const r = await fetch('/api/' + path, {
@@ -222,6 +222,7 @@ export async function deleteSnapshot(id) {
 export const PROVIDERS = [
   { id: 'google', label: 'Google', note: 'Search Console + Analytics', live: true },
   { id: 'instagram', label: 'Instagram', note: 'Instagram professional account', live: true },
+  { id: 'facebook', label: 'Facebook', note: 'Facebook Pages (organic)', live: true },
   { id: 'meta', label: 'Meta Ads', note: 'Facebook & Instagram ad accounts (ads_read)', live: true },
   { id: 'youtube', label: 'YouTube', note: 'Channel analytics', live: false },
   { id: 'linkedin', label: 'LinkedIn', note: 'Pages + ads', live: false },
