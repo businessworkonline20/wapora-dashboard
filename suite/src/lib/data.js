@@ -31,6 +31,38 @@ export async function listConnections(brandId) {
   return { data: data || [], error: null }
 }
 
+// Full superadmin drill-down: every workspace with its brands, connections, agents, active-now.
+export async function listClientsDetail() {
+  const [ws, profs, brs, conns] = await Promise.all([
+    supabase.from('workspaces').select('id,name,created_at'),
+    supabase.from('profiles').select('*'),
+    supabase.from('brands').select('id,name,workspace_id'),
+    supabase.from('connections').select('brand_id,provider,status'),
+  ])
+  const profiles = profs.data || [], brands = brs.data || [], connections = conns.data || []
+  const connByBrand = {}
+  for (const c of connections) (connByBrand[c.brand_id] ||= []).push(c)
+  const now = Date.now(), ACTIVE = 5 * 60 * 1000
+  const clients = (ws.data || []).map((w) => {
+    const members = profiles.filter((p) => p.workspace_id === w.id)
+    const wBrands = brands.filter((b) => b.workspace_id === w.id)
+      .map((b) => ({ ...b, connections: (connByBrand[b.id] || []).filter((c) => c.status === 'connected') }))
+    const activeNow = members.filter((m) => m.last_active && now - new Date(m.last_active).getTime() < ACTIVE).length
+    return {
+      id: w.id, name: w.name, isAdmin: members.some((m) => m.role === 'superadmin'),
+      agents: members.length, activeNow, brands: wBrands,
+    }
+  })
+  const totals = {
+    clients: clients.filter((c) => !c.isAdmin).length,
+    brands: clients.reduce((s, c) => s + c.brands.length, 0),
+    agents: clients.reduce((s, c) => s + c.agents, 0),
+    activeNow: clients.reduce((s, c) => s + c.activeNow, 0),
+  }
+  const err = ws.error || profs.error || brs.error || conns.error || null
+  return { clients, totals, error: err }
+}
+
 // Superadmin oversight counts (RLS lets superadmin read all).
 export async function adminStats() {
   const [clients, brands, agents] = await Promise.all([
