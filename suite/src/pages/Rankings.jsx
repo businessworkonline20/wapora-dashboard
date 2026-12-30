@@ -50,6 +50,14 @@ export default function Rankings() {
   // re-run the current search when the shared date range changes
   useEffect(() => { if (rows) run(q, pg, exact, range) }, [range.startDate, range.endDate])
 
+  const filtered = useMemo(() => {
+    if (!rows) return []
+    const b = BANDS.find((x) => x.id === band)
+    const f = rows.filter((r) => b.test(r.position))
+    const dir = sort === 'position' ? 1 : -1
+    return [...f].sort((a, z) => (a[sort] - z[sort]) * dir)
+  }, [rows, band, sort])
+
   if (!current) return <div className="card empty"><h3>No brand selected</h3><p>Pick or add a brand first.</p></div>
   if (loading) return <div className="muted">Loading…</div>
   if (!conn || conn.status !== 'connected') return <ConnectFirst brand={current} what="rankings" />
@@ -58,14 +66,6 @@ export default function Rankings() {
   function search(r = range) { return run(q, pg, exact, r) }
   // click a result row to re-search that keyword
   function reSearch(i) { const row = filtered[i]; if (!row) return; setQ(row.query); setPg(''); setExact(false); run(row.query, '', false, range) }
-
-  const filtered = useMemo(() => {
-    if (!rows) return []
-    const b = BANDS.find((x) => x.id === band)
-    const f = rows.filter((r) => b.test(r.position))
-    const dir = sort === 'position' ? 1 : -1
-    return [...f].sort((a, z) => (a[sort] - z[sort]) * dir)
-  }, [rows, band, sort])
 
   const distinctKw = rows ? new Set(rows.map((r) => r.query)).size : null
   const distinctUrl = rows ? new Set(rows.map((r) => r.page)).size : null

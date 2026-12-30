@@ -1,7 +1,8 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './lib/auth.jsx'
 import Login from './pages/Login.jsx'
 import Shell from './components/Shell.jsx'
+import ErrorBoundary from './components/ErrorBoundary.jsx'
 import Overview from './pages/Overview.jsx'
 import Analytics from './pages/Analytics.jsx'
 import Engagement from './pages/Engagement.jsx'
@@ -24,11 +25,13 @@ import Clients from './pages/Clients.jsx'
 export default function App() {
   const { loading, session, isSuperadmin } = useAuth()
 
+  const location = useLocation()
   if (loading) return <div className="boot">Loading…</div>
   if (!session) return <Login />
 
   return (
     <Shell>
+      <ErrorBoundary key={location.pathname}>
       <Routes>
         <Route path="/" element={<Overview />} />
         <Route path="/analytics" element={<Analytics />} />
@@ -50,6 +53,7 @@ export default function App() {
         {isSuperadmin && <Route path="/clients" element={<Clients />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </ErrorBoundary>
     </Shell>
   )
 }

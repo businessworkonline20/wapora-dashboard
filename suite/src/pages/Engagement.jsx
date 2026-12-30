@@ -46,16 +46,15 @@ export default function Engagement() {
     return () => { alive = false }
   }, [prop, current?.id, range, channel])
 
-  if (!current) return <div className="card empty"><h3>No brand selected</h3><p>Pick or add a brand first.</p></div>
-  if (loading) return <div className="muted">Loading…</div>
-  if (!conn || conn.status !== 'connected') return <ConnectFirst brand={current} what="page engagement" />
-  if (!prop) return <SetupPicker brand={current} onSaved={reload} />
-
-
   const view = useMemo(() => {
     const f = q.trim() ? rows.filter((r) => r.page.toLowerCase().includes(q.trim().toLowerCase())) : rows
     return [...f].sort((a, z) => (z[sort] ?? -1) - (a[sort] ?? -1))
   }, [rows, q, sort])
+
+  if (!current) return <div className="card empty"><h3>No brand selected</h3><p>Pick or add a brand first.</p></div>
+  if (loading) return <div className="muted">Loading…</div>
+  if (!conn || conn.status !== 'connected') return <ConnectFirst brand={current} what="page engagement" />
+  if (!prop) return <SetupPicker brand={current} onSaved={reload} />
 
   const t = totals || {}
   return (

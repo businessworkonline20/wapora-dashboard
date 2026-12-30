@@ -30,6 +30,11 @@ export default function Pages() {
     return () => { alive = false }
   }, [site, current?.id, range])
 
+  const view = useMemo(() => {
+    const f = q.trim() ? pages.filter((p) => p.page.toLowerCase().includes(q.trim().toLowerCase())) : pages
+    return f
+  }, [pages, q])
+
   if (!current) return <div className="card empty"><h3>No brand selected</h3><p>Pick or add a brand first.</p></div>
   if (loading) return <div className="muted">Loading…</div>
   if (!conn || conn.status !== 'connected') return <ConnectFirst brand={current} what="page inventory" />
@@ -41,10 +46,6 @@ export default function Pages() {
     catch (e) { setInsp((s) => ({ ...s, [page]: { error: e.message } })) }
   }
 
-  const view = useMemo(() => {
-    const f = q.trim() ? pages.filter((p) => p.page.toLowerCase().includes(q.trim().toLowerCase())) : pages
-    return f
-  }, [pages, q])
   const strip = (u) => u.replace(/^https?:\/\/[^/]+/, '') || '/'
 
   return (
