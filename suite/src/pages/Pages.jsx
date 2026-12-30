@@ -118,8 +118,12 @@ export default function Pages() {
     else { setMsg('Added ' + strip(u)); loadInv() }
   }
   async function inspectOne(url) { await inspectList([url], 'Recheck') ; setOpen(url) }
-  function requestIndexing(url) {
-    window.open(`https://search.google.com/search-console/inspect?resource_id=${encodeURIComponent(site)}&id=${encodeURIComponent(url)}`, '_blank', 'noopener')
+  async function requestIndexing(url) {
+    // Google's /inspect deep link is an in-app route and 404s on a cold tab load,
+    // so open the property (works cold) and copy the URL to paste into the inspect bar.
+    try { await navigator.clipboard.writeText(url) } catch {}
+    window.open(`https://search.google.com/search-console?resource_id=${encodeURIComponent(site)}`, '_blank', 'noopener')
+    setMsg('Opened Search Console and copied the URL. Paste it into the "Inspect any URL" bar at the top, then click "Request indexing".')
   }
   function exportCsv() {
     const head = ['URL', 'Source', 'Status', 'Reason', 'Last crawl', 'Clicks', 'Impressions', 'Position']
@@ -175,7 +179,7 @@ export default function Pages() {
           <button className="primary" disabled={busy} onClick={() => addPage(true)}>Add & inspect</button>
           <button className="ghost" disabled={busy} onClick={() => addPage(false)}>Add URL only</button>
         </div>
-        <p className="muted">Track any published URL before it appears in the sitemap. "Request indexing" on a row opens Google Search Console — you submit there (Google doesn't allow bulk indexing by API).</p>
+        <p className="muted">Track any published URL before it appears in the sitemap. "Request indexing" copies the URL and opens Google Search Console — paste it into the inspect bar and submit there (Google doesn't allow bulk indexing by API).</p>
       </div>
 
       {/* filters */}
