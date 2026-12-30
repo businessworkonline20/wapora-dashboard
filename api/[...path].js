@@ -25,8 +25,9 @@ const ADS_API       = 'https://googleads.googleapis.com/v18';
 const ALLOWED_HOSTS = ['analyticsdata.googleapis.com','analyticsadmin.googleapis.com','searchconsole.googleapis.com','www.googleapis.com','pagespeedonline.googleapis.com'];
 
 // --- Instagram (Instagram API with Instagram Login) ---
-const IG_APP_ID     = process.env.META_APP_ID || process.env.INSTAGRAM_APP_ID || '';
-const IG_APP_SECRET = process.env.META_APP_SECRET || process.env.INSTAGRAM_APP_SECRET || '';
+// Fully independent of the Meta Ads app: uses its own credentials only, no META_* fallback.
+const IG_APP_ID     = process.env.INSTAGRAM_APP_ID || '';
+const IG_APP_SECRET = process.env.INSTAGRAM_APP_SECRET || '';
 const IG_REDIRECT   = process.env.INSTAGRAM_REDIRECT || (APP_URL + '/api/instagram/callback');
 const IG_SCOPES     = 'instagram_business_basic,instagram_business_manage_insights';
 
