@@ -8,9 +8,17 @@ import { isDemo, setDemo } from '../lib/demo'
 
 const NAV = [
   {
-    group: 'Marketing',
+    group: 'Overview',
     items: [
       { to: '/', label: 'Overview', end: true },
+      { to: '/marketing', label: 'Marketing overview' },
+      { to: '/compare', label: 'Compare performance' },
+      { to: '/insights', label: 'Insights & alerts' },
+    ],
+  },
+  {
+    group: 'Marketing',
+    items: [
       { to: '/analytics', label: 'Analytics' },
       { to: '/engagement', label: 'Page engagement' },
       { to: '/leads', label: 'Lead mapping' },

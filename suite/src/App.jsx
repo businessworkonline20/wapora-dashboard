@@ -4,6 +4,9 @@ import Login from './pages/Login.jsx'
 import Shell from './components/Shell.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import Overview from './pages/Overview.jsx'
+import Marketing from './pages/Marketing.jsx'
+import Compare from './pages/Compare.jsx'
+import Insights from './pages/Insights.jsx'
 import Analytics from './pages/Analytics.jsx'
 import Engagement from './pages/Engagement.jsx'
 import LeadMapping from './pages/LeadMapping.jsx'
@@ -34,6 +37,9 @@ export default function App() {
       <ErrorBoundary key={location.pathname}>
       <Routes>
         <Route path="/" element={<Overview />} />
+        <Route path="/marketing" element={<Marketing />} />
+        <Route path="/compare" element={<Compare />} />
+        <Route path="/insights" element={<Insights />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/engagement" element={<Engagement />} />
         <Route path="/leads" element={<LeadMapping />} />

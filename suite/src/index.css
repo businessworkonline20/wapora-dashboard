@@ -234,3 +234,13 @@ button{font:inherit;cursor:pointer}
 .src{font-size:.72rem;color:var(--muted);margin-top:3px}
 .row-acts{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}
 .mini.primary{background:var(--teal);color:#06231a;border-color:var(--teal)}
+
+/* compare change + insight findings */
+.chg-up{color:#38d989;font-weight:700}
+.chg-down{color:#f0a06a;font-weight:700}
+.finding{border-left:3px solid var(--line)}
+.finding.good{border-left-color:var(--teal)}
+.finding.warn{border-left-color:#f0a06a}
+.finding.info{border-left-color:#5b9bd5}
+.finding-top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.finding p{color:var(--muted);font-size:.9rem}

@@ -34,6 +34,15 @@ export function defaultRange(days = 28) {
   const start = new Date(end); start.setDate(start.getDate() - (days - 1))
   return { startDate: iso(start), endDate: iso(end) }
 }
+// The period of equal length immediately before the given range (for comparisons).
+export function precedingRange(range) {
+  const s = new Date(range.startDate + 'T00:00:00'), e = new Date(range.endDate + 'T00:00:00')
+  const len = Math.round((e - s) / 86400000) + 1
+  const prevEnd = new Date(s); prevEnd.setDate(prevEnd.getDate() - 1)
+  const prevStart = new Date(prevEnd); prevStart.setDate(prevStart.getDate() - (len - 1))
+  return { startDate: iso(prevStart), endDate: iso(prevEnd) }
+}
+export const pctChange = (now, prev) => (prev == null || now == null || prev === 0 ? null : ((now - prev) / prev) * 100)
 
 // ---------- account discovery (for the picker) ----------
 export async function listGa4Properties(brandId) {
@@ -190,6 +199,22 @@ export async function ga4EngagementTotals(brandId, property, startDate, endDate,
   if (!mv) return { views: null, users: null, duration: null, perUser: null, perView: null }
   const views = num(mv[0]?.value), users = num(mv[1]?.value), dur = num(mv[2]?.value)
   return { views, users, duration: dur, perUser: users ? dur / users : null, perView: views ? dur / views : null }
+}
+
+// Channel + campaign + source/medium attribution (Marketing overview).
+export async function ga4Campaigns(brandId, property, startDate, endDate, limit = 50) {
+  if (isDemo()) return DEMO.ga4Campaigns()
+  const j = await proxy(brandId, ga4Url(property), {
+    dateRanges: [{ startDate, endDate }],
+    dimensions: [{ name: 'sessionDefaultChannelGroup' }, { name: 'sessionCampaignName' }, { name: 'sessionSourceMedium' }],
+    metrics: [{ name: 'sessions' }, { name: 'keyEvents' }],
+    orderBys: [{ metric: { metricName: 'sessions' }, desc: true }],
+    limit,
+  })
+  return (j.rows || []).map((r) => ({
+    channel: r.dimensionValues[0].value, campaign: r.dimensionValues[1].value, sourceMedium: r.dimensionValues[2].value,
+    sessions: num(r.metricValues[0].value), keyEvents: num(r.metricValues[1].value),
+  }))
 }
 
 // Page engagement: active-time per page. Per-user = seconds / activeUsers; per-view = seconds / views.

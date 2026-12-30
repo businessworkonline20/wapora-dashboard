@@ -45,6 +45,12 @@ export const DEMO = {
   ga4Totals: () => ({ activeUsers: 9320, sessions: 12004, keyEvents: 418, engagementRate: 0.612 }),
   ga4Channels: () => ([['Organic Search', 6120, 240], ['Direct', 2980, 96], ['Paid Search', 1540, 58], ['Organic Social', 820, 14], ['Referral', 410, 8], ['Email', 134, 2]].map(([channel, sessions, keyEvents]) => ({ channel, sessions, keyEvents }))),
   ga4LandingPages: () => DEMO.gscPages().map((p) => ({ page: p.page.replace('https://acme.example', '') || '/', sessions: Math.round(p.clicks * 1.4), activeUsers: Math.round(p.clicks * 1.1) })),
+  ga4Campaigns: () => ([
+    ['Organic Search', '(organic)', 'google / organic', 6120, 240], ['Direct', '(direct)', '(direct) / (none)', 2980, 96],
+    ['Paid Search', 'Brand-IN', 'google / cpc', 1540, 58], ['Paid Search', 'Grocery-Generic', 'google / cpc', 980, 31],
+    ['Organic Social', '(organic)', 'instagram / social', 820, 14], ['Referral', '(referral)', 'bing / referral', 410, 8],
+    ['Email', 'Dec-Newsletter', 'brevo / email', 134, 12],
+  ].map(([channel, campaign, sourceMedium, sessions, keyEvents]) => ({ channel, campaign, sourceMedium, sessions, keyEvents }))),
   ga4Engagement: () => DEMO.gscPages().map((p) => { const views = Math.round(p.clicks * 1.6), users = Math.round(p.clicks * 1.1), dur = views * 48; return { page: p.page.replace('https://acme.example', '') || '/', views, users, duration: dur, perUser: dur / users, perView: dur / views } }),
   ga4EngagementTotals: () => { const views = 18420, users = 9320, dur = views * 51; return { views, users, duration: dur, perUser: dur / users, perView: dur / views } },
   ga4EventNames: () => ([['page_view', 54200], ['session_start', 12004], ['scroll', 8300], ['generate_lead', 412], ['contact_form', 188], ['add_to_cart', 1420], ['view_item', 6100]].map(([event, count]) => ({ event, count }))),
