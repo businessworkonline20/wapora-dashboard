@@ -34,10 +34,12 @@ const NAV = [
     ],
   },
   {
-    group: 'Paid',
+    group: 'Paid & leads',
     items: [
       { to: '/google-ads', label: 'Google Ads' },
       { to: '/meta-ads', label: 'Meta Ads' },
+      { to: '/lead-intelligence', label: 'Lead intelligence' },
+      { to: '/product-intelligence', label: 'Product intelligence' },
     ],
   },
   {
@@ -60,6 +62,7 @@ const NAV = [
     items: [
       { to: '/connections', label: 'Connections' },
       { to: '/integrations', label: 'Imports' },
+      { to: '/tracking-health', label: 'Tracking & data health' },
     ],
   },
 ]

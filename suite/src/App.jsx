@@ -7,6 +7,9 @@ import Overview from './pages/Overview.jsx'
 import Marketing from './pages/Marketing.jsx'
 import Compare from './pages/Compare.jsx'
 import Insights from './pages/Insights.jsx'
+import TrackingHealth from './pages/TrackingHealth.jsx'
+import LeadIntel from './pages/LeadIntel.jsx'
+import ProductIntel from './pages/ProductIntel.jsx'
 import Analytics from './pages/Analytics.jsx'
 import Engagement from './pages/Engagement.jsx'
 import LeadMapping from './pages/LeadMapping.jsx'
@@ -40,6 +43,9 @@ export default function App() {
         <Route path="/marketing" element={<Marketing />} />
         <Route path="/compare" element={<Compare />} />
         <Route path="/insights" element={<Insights />} />
+        <Route path="/tracking-health" element={<TrackingHealth />} />
+        <Route path="/lead-intelligence" element={<LeadIntel />} />
+        <Route path="/product-intelligence" element={<ProductIntel />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/engagement" element={<Engagement />} />
         <Route path="/leads" element={<LeadMapping />} />
