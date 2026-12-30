@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useBrands } from '../lib/brand.jsx'
 import { useConnection } from '../lib/hooks'
-import { listSnapshots } from '../lib/data'
+import { listSnapshots, deleteBrand } from '../lib/data'
 import { defaultRange, ddmmmyy, gscTotals, ga4Totals, ga4Leads } from '../lib/google'
 import { PageHead, Metric, Table, DateBar, int, pct } from '../components/ui.jsx'
 
@@ -68,9 +68,18 @@ export default function Overview() {
   }
   const g = gsc || {}; const a = ga4 || {}
 
+  async function removeBrand() {
+    if (!window.confirm(`Delete brand "${current.name}"? This removes its connections and data. This cannot be undone.`)) return
+    const { error } = await deleteBrand(current.id)
+    if (error) alert('Could not delete the brand.'); else location.reload()
+  }
+
   return (
     <div>
-      <PageHead title={current.name} sub={`${current.website || 'No website set'} · ${ddmmmyy(range.startDate)} – ${ddmmmyy(range.endDate)}`} />
+      <div className="pagehead-row">
+        <PageHead title={current.name} sub={`${current.website || 'No website set'} · ${ddmmmyy(range.startDate)} – ${ddmmmyy(range.endDate)}`} />
+        <button className="mini danger" onClick={removeBrand}>Delete brand</button>
+      </div>
       <DateBar preset={preset} onPreset={applyPreset} custom={custom} setCustom={setCustom} onCustom={applyCustom} />
 
       {!connected && (

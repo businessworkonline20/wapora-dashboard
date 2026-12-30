@@ -13,6 +13,21 @@ export async function listBrands() {
   return { data: data || [], error: null }
 }
 
+// Delete a brand (RLS: superadmin any, client own). Cascades its connections/records.
+export async function deleteBrand(id) {
+  if (isDemo()) return { error: null }
+  const { error } = await supabase.from('brands').delete().eq('id', id)
+  return { error }
+}
+
+// Delete a client workspace (superadmin only). Cascades the workspace's brands,
+// connections and records; member logins are detached (workspace_id set null), not removed.
+export async function deleteClient(workspaceId) {
+  if (isDemo()) return { error: null }
+  const { error } = await supabase.from('workspaces').delete().eq('id', workspaceId)
+  return { error }
+}
+
 // Create a brand under a workspace (RLS checks the caller may write there).
 export async function createBrand({ name, website, workspace_id }) {
   if (isDemo()) return { data: { id: "demo-new", name }, error: null }

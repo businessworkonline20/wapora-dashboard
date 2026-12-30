@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { listClientsDetail } from '../lib/data'
+import { listClientsDetail, deleteBrand, deleteClient } from '../lib/data'
 import { PageHead, Metric, int } from '../components/ui.jsx'
 
 const PROVIDER_LABEL = { google: 'Google', instagram: 'Instagram', meta: 'Meta', youtube: 'YouTube', linkedin: 'LinkedIn' }
@@ -29,6 +29,17 @@ export default function Clients() {
   }, [clients, focus])
 
   function pick(f) { setFocus(f); listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+
+  async function removeBrand(b) {
+    if (!window.confirm(`Delete brand "${b.name}"? This removes its connections and data. This cannot be undone.`)) return
+    const { error } = await deleteBrand(b.id)
+    if (error) alert('Could not delete the brand.'); else location.reload()
+  }
+  async function removeClient(c) {
+    if (!window.confirm(`Delete client "${c.name}" and ALL its brands and data? This cannot be undone.`)) return
+    const { error } = await deleteClient(c.id)
+    if (error) alert('Could not delete the client.'); else location.reload()
+  }
 
   return (
     <div>
@@ -71,11 +82,13 @@ export default function Clients() {
                                   {b.connections.length === 0
                                     ? <span className="pill off">Nothing connected</span>
                                     : b.connections.map((cn) => <span className="pill ok" key={cn.provider}>{PROVIDER_LABEL[cn.provider] || cn.provider}</span>)}
+                                  <button className="mini danger" onClick={() => removeBrand(b)}>Delete</button>
                                 </span>
                               </div>
                             ))}
                           </div>
                         )}
+                        {!c.isAdmin && <button className="ghost danger" style={{ marginTop: 10 }} onClick={() => removeClient(c)}>Delete client "{c.name}"</button>}
                       </td></tr>
                     )}
                   </Fragment>
