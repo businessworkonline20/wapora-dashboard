@@ -24,12 +24,15 @@ const ADS_LOGIN_CID = (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID || '').replace(/
 const ADS_API       = 'https://googleads.googleapis.com/v18';
 const ALLOWED_HOSTS = ['analyticsdata.googleapis.com','analyticsadmin.googleapis.com','searchconsole.googleapis.com','www.googleapis.com','pagespeedonline.googleapis.com'];
 
-// --- Instagram (Instagram API with Instagram Login) ---
-// Fully independent of the Meta Ads app: uses its own credentials only, no META_* fallback.
+// --- Instagram (Unified login = Facebook Login for Business, read-only) ---
+// Standalone "Wapora Social" app: its own Facebook app id + config_id, no META_* fallback.
+// Meta retired plain Instagram Login for new apps; Unified login uses the FB Login for
+// Business flow (config_id) and reads IG business accounts via the Graph API.
 const IG_APP_ID     = process.env.INSTAGRAM_APP_ID || '';
 const IG_APP_SECRET = process.env.INSTAGRAM_APP_SECRET || '';
 const IG_REDIRECT   = process.env.INSTAGRAM_REDIRECT || (APP_URL + '/api/instagram/callback');
-const IG_SCOPES     = 'instagram_business_basic,instagram_business_manage_insights';
+const IG_SCOPES     = 'instagram_basic,pages_show_list,pages_read_engagement,instagram_manage_insights';
+const IG_LOGIN_CONFIG_ID = process.env.INSTAGRAM_LOGIN_CONFIG_ID || '';
 
 // --- Meta Ads (Facebook Login, Marketing API, read-only) ---
 const META_APP_ID     = process.env.META_APP_ID || '';
@@ -122,21 +125,13 @@ async function googleTokenFor(brandId){
   return j.access_token;
 }
 async function igTokenFor(brandId){
+  // Unified login returns a long-lived Facebook token (not an ig_refresh_token),
+  // so just hand back what we stored, like the Meta/Facebook connectors.
   const conn = await getConnection(brandId, 'instagram');
   if(!conn) return { token: null, conn: null };
   const t = await getSecret(conn.id);
   if(!t || !t.access_token) return { token: null, conn };
-  if(t.expiry && Date.now() > t.expiry - 7*24*3600*1000){
-    try {
-      const r = await fetch('https://graph.instagram.com/refresh_access_token?' + new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: t.access_token }));
-      const j = await r.json();
-      if(r.ok && j.access_token){
-        await setSecret(conn.id, { ...t, access_token: j.access_token, expiry: Date.now() + (j.expires_in || 5184000) * 1000 });
-        return { token: j.access_token, conn };
-      }
-    } catch {}
-  }
-  return { token: t.access_token, conn };
+  return { token: t.access_token, conn, expiry: t.expiry };
 }
 async function metaTokenFor(brandId){
   const conn = await getConnection(brandId, 'meta');
@@ -238,7 +233,7 @@ module.exports = async (req, res) => {
     if(path === 'instagram/start'){
       const body = await readBody(req);
       const brandId = body.brand_id || u.searchParams.get('brand');
-      if(!IG_APP_ID || !IG_APP_SECRET) return send(200, { error: 'Instagram app not configured yet.' });
+      if(!IG_APP_ID || !IG_APP_SECRET) return send(200, { error: 'Instagram app not configured yet. Add INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET.' });
       const user = await getUser(req);
       if(!user) return send(401, { error: 'Sign in again to connect.' });
       if(!(await userCanAccessBrand(user.token, brandId))) return send(403, { error: 'No access to this brand.' });
@@ -247,9 +242,11 @@ module.exports = async (req, res) => {
         `igstate=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
         `igbrand=${brandId}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`
       ]);
-      const authUrl = 'https://www.instagram.com/oauth/authorize?' + new URLSearchParams({
-        client_id: IG_APP_ID, redirect_uri: IG_REDIRECT, response_type: 'code', scope: IG_SCOPES, state
-      });
+      // Unified login uses Facebook Login for Business (config_id defines the permissions);
+      // fall back to scope-based login only if no config id is set.
+      const p = { client_id: IG_APP_ID, redirect_uri: IG_REDIRECT, response_type: 'code', state };
+      if(IG_LOGIN_CONFIG_ID) p.config_id = IG_LOGIN_CONFIG_ID; else p.scope = IG_SCOPES;
+      const authUrl = 'https://www.facebook.com/v21.0/dialog/oauth?' + new URLSearchParams(p);
       return send(200, { url: authUrl });
     }
 
@@ -262,24 +259,28 @@ module.exports = async (req, res) => {
       const brandId = bm && bm[1];
       const redirect = (ok, brand) => { res.statusCode = 302; res.setHeader('Location', APP_URL + '/connections?ig=' + (ok ? 'success' : 'error') + (brand ? '&brand=' + brand : '')); res.end(); };
       if(!code || !state || !sm || sm[1] !== state || !brandId) return redirect(false);
-      const tr = await fetch('https://api.instagram.com/oauth/access_token', {
-        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ client_id: IG_APP_ID, client_secret: IG_APP_SECRET, grant_type: 'authorization_code', redirect_uri: IG_REDIRECT, code: code.replace(/#_$/, '') })
-      });
+      const tr = await fetch(GRAPH + '/oauth/access_token?' + new URLSearchParams({ client_id: IG_APP_ID, client_secret: IG_APP_SECRET, redirect_uri: IG_REDIRECT, code }));
       const tj = await tr.json();
       if(!tr.ok || !tj.access_token) return redirect(false, brandId);
-      const lr = await fetch('https://graph.instagram.com/access_token?' + new URLSearchParams({ grant_type: 'ig_exchange_token', client_secret: IG_APP_SECRET, access_token: tj.access_token }));
+      const lr = await fetch(GRAPH + '/oauth/access_token?' + new URLSearchParams({ grant_type: 'fb_exchange_token', client_id: IG_APP_ID, client_secret: IG_APP_SECRET, fb_exchange_token: tj.access_token }));
       const lj = await lr.json();
       const token = (lr.ok && lj.access_token) ? lj.access_token : tj.access_token;
-      const expiry = Date.now() + ((lr.ok && lj.expires_in) ? lj.expires_in : 3600) * 1000;
-      let username = '', account_type = '', user_id = tj.user_id || '';
+      const expiry = Date.now() + ((lr.ok && lj.expires_in) ? lj.expires_in : 5184000) * 1000;
+      // Resolve the Instagram business account linked to one of the user's Pages.
+      let ig_id = '', username = '', account_type = 'BUSINESS', accounts = [];
       try {
-        const pr = await fetch('https://graph.instagram.com/me?' + new URLSearchParams({ fields: 'user_id,username,account_type', access_token: token }));
+        const pr = await fetch(GRAPH + '/me/accounts?' + new URLSearchParams({ fields: 'id,name,instagram_business_account{id,username,followers_count}', limit: '100', access_token: token }));
         const pj = await pr.json();
-        if(pr.ok){ username = pj.username || ''; account_type = pj.account_type || ''; user_id = pj.user_id || user_id; }
+        if(pr.ok && Array.isArray(pj.data)){
+          for(const pg of pj.data){
+            const ig = pg.instagram_business_account;
+            if(ig && ig.id) accounts.push({ ig_id: ig.id, username: ig.username || '', page: pg.name || '', followers: ig.followers_count || 0 });
+          }
+        }
       } catch {}
-      const conn = await upsertConnection(brandId, 'instagram', { status: 'connected', account_label: username ? '@' + username : 'Instagram', config: { username, account_type, user_id } });
-      await setSecret(conn.id, { access_token: token, expiry, user_id, username, account_type });
+      if(accounts[0]){ ig_id = accounts[0].ig_id; username = accounts[0].username; }
+      const conn = await upsertConnection(brandId, 'instagram', { status: 'connected', account_label: username ? '@' + username : 'Instagram', config: { username, account_type, user_id: ig_id, accounts, selected: ig_id || null } });
+      await setSecret(conn.id, { access_token: token, expiry, user_id: ig_id, username, account_type });
       return redirect(true, brandId);
     }
 
@@ -291,15 +292,15 @@ module.exports = async (req, res) => {
       if(!(await userCanAccessBrand(user.token, brandId))) return send(403, { error: 'No access to this brand.' });
       const { token, conn } = await igTokenFor(brandId);
       if(!token) return send(401, { error: 'This brand is not connected to Instagram yet.' });
-      const uid = conn && conn.config && conn.config.user_id;
-      if(!uid) return send(400, { error: 'Instagram user id missing; reconnect.' });
+      const uid = body.ig_id || (conn && conn.config && conn.config.user_id);
+      if(!uid) return send(400, { error: 'No Instagram business account linked; reconnect.' });
       const out = {};
       try {
-        const pr = await fetch('https://graph.instagram.com/' + uid + '?' + new URLSearchParams({ fields: 'username,account_type,followers_count,media_count,follows_count', access_token: token }));
+        const pr = await fetch(GRAPH + '/' + uid + '?' + new URLSearchParams({ fields: 'username,followers_count,media_count,follows_count', access_token: token }));
         out.profile = await pr.json();
       } catch(e){ out.profile = { error: String(e) }; }
       try {
-        const ir = await fetch('https://graph.instagram.com/' + uid + '/insights?' + new URLSearchParams({ metric: 'reach,profile_views,accounts_engaged,total_interactions', period: 'day', metric_type: 'total_value', access_token: token }));
+        const ir = await fetch(GRAPH + '/' + uid + '/insights?' + new URLSearchParams({ metric: 'reach,profile_views,accounts_engaged,total_interactions', period: 'day', metric_type: 'total_value', access_token: token }));
         out.insights = await ir.json();
       } catch(e){ out.insights = { error: String(e) }; }
       return send(200, out);
