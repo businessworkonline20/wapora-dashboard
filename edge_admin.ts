@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
-    // One-time login link — for a person's first sign-in or for the superadmin to test a client view.
+    // One-time login link - for a person's first sign-in or for the superadmin to test a client view.
     if (action === "magic_link") {
       const { email } = body;
       if (!email) return json({ error: "missing fields" }, 400);

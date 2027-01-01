@@ -64,7 +64,10 @@ create policy ws_client_read on public.workspaces for select
 create or replace function public.guard_profile_update()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if not public.is_superadmin() then
+  -- Only guard a logged-in non-superadmin (a client trying to escalate itself).
+  -- The service role (edge function) has auth.uid() = null and must be able to
+  -- assign role/workspace_id when provisioning client logins.
+  if auth.uid() is not null and not public.is_superadmin() then
     new.role := old.role;
     new.workspace_id := old.workspace_id;
   end if;

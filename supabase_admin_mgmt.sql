@@ -22,3 +22,16 @@ returns uuid language sql stable security definer set search_path = public as $$
   where p.id = auth.uid()
     and coalesce(w.status, 'active') in ('active','trial');
 $$;
+
+-- 4) Fix the profile guard so the service role (auth.uid() is null) can assign
+--    role/workspace_id when provisioning client logins; still blocks a logged-in
+--    client from escalating itself.
+create or replace function public.guard_profile_update()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_superadmin() then
+    new.role := old.role;
+    new.workspace_id := old.workspace_id;
+  end if;
+  return new;
+end; $$;
