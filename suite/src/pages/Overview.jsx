@@ -30,8 +30,12 @@ export default function Overview() {
     listSnapshots(current.id).then(({ data }) => setSnaps(data || []))
   }, [current?.id])
 
+  // Clear stale figures the moment the brand changes, so a new/unconnected
+  // brand never shows the previous brand's numbers.
+  useEffect(() => { setGsc(null); setGa4(null); setLeads(null); setBusy(false) }, [current?.id])
+
   useEffect(() => {
-    if (!current || !connected) { setGsc(null); setGa4(null); return }
+    if (!current || !connected) { setGsc(null); setGa4(null); setLeads(null); setBusy(false); return }
     let alive = true; setBusy(true)
     Promise.allSettled([
       gscTotals(current.id, cfg.gsc_site, range.startDate, range.endDate),
