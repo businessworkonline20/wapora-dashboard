@@ -73,6 +73,15 @@ export const DEMO = {
         { campaign: 'Brand Awareness', spend: 29300, impressions: 248000, reach: 142000, clicks: 3500, ctr: 1.41, cpc: 8.4, cpm: 118, results: 96 },
         { campaign: 'Retargeting - Cart', spend: 16400, impressions: 91000, reach: 38000, clicks: 2000, ctr: 2.2, cpc: 8.2, cpm: 180, results: 74 },
       ]),
+  instagramReport: () => ({
+    profile: { username: 'acme.retail', followers_count: 18420, media_count: 342, follows_count: 180 },
+    insights: { data: [
+      { name: 'reach', total_value: { value: 54200 } },
+      { name: 'profile_views', total_value: { value: 3120 } },
+      { name: 'accounts_engaged', total_value: { value: 4870 } },
+      { name: 'total_interactions', total_value: { value: 9260 } },
+    ] },
+  }),
   pagespeed: (strategy) => ({ strategy, url: 'https://acme.example', fetchTime: new Date().toISOString(),
     score: { performance: strategy === 'desktop' ? 94 : 72, seo: 92, accessibility: 88, bestPractices: 96 },
     metrics: { lcp: strategy === 'desktop' ? '1.4 s' : '2.9 s', tbt: strategy === 'desktop' ? '40 ms' : '220 ms', cls: '0.02', fcp: strategy === 'desktop' ? '0.9 s' : '1.8 s', si: strategy === 'desktop' ? '1.6 s' : '3.4 s' },

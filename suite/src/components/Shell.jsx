@@ -28,6 +28,7 @@ const NAV = [
     items: [
       { to: '/analytics', label: 'Analytics' },
       { to: '/engagement', label: 'Page engagement' },
+      { to: '/instagram', label: 'Instagram' },
       { to: '/leads', label: 'Lead mapping' },
     ],
   },

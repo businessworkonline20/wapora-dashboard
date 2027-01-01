@@ -22,6 +22,7 @@ import Technical from './pages/Technical.jsx'
 import PageSpeed from './pages/PageSpeed.jsx'
 import GoogleAds from './pages/GoogleAds.jsx'
 import MetaAds from './pages/MetaAds.jsx'
+import Instagram from './pages/Instagram.jsx'
 import Content from './pages/Content.jsx'
 import Geo from './pages/Geo.jsx'
 import Competitors from './pages/Competitors.jsx'
@@ -60,6 +61,7 @@ export default function App() {
         <Route path="/pagespeed" element={<PageSpeed />} />
         <Route path="/google-ads" element={<GoogleAds />} />
         <Route path="/meta-ads" element={<MetaAds />} />
+        <Route path="/instagram" element={<Instagram />} />
         <Route path="/content" element={<Content />} />
         <Route path="/ai" element={<Geo />} />
         <Route path="/competitors" element={<Competitors />} />
