@@ -43,6 +43,10 @@ export default function Integrations() {
   function load() { if (current) listSnapshots(current.id).then(({ data }) => setSnaps(data)) }
   useEffect(() => { load() }, [current?.id])
 
+  const byCat = useMemo(() => {
+    const m = {}; for (const p of REGISTRY) (m[p.cat] ||= []).push(p); return m
+  }, [])
+
   if (!current) return <div className="card empty"><h3>No brand selected</h3><p>Pick or add a brand first.</p></div>
 
   async function doImport() {
@@ -59,10 +63,6 @@ export default function Integrations() {
     else { setMsg({ type: 'ok', text: `${provider.name} report imported for ${range.startDate} – ${range.endDate}.` }); setVals({}); load() }
   }
   async function remove(id) { await deleteSnapshot(id); load() }
-
-  const byCat = useMemo(() => {
-    const m = {}; for (const p of REGISTRY) (m[p.cat] ||= []).push(p); return m
-  }, [])
 
   return (
     <div>
