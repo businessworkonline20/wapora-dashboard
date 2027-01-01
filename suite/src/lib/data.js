@@ -39,6 +39,49 @@ export async function createBrand({ name, website, workspace_id }) {
   return { data, error }
 }
 
+// ---------- superadmin management (via the 'admin' edge function) ----------
+// Creating logins needs the service role, so these go through the edge function.
+async function adminInvoke(action, payload) {
+  const { data, error } = await supabase.functions.invoke('admin', { body: { action, ...payload } })
+  if (error) {
+    // Surface the function's own error message when present.
+    let msg = error.message || 'Request failed'
+    try { const ctx = await error.context?.json?.(); if (ctx?.error) msg = ctx.error } catch { /* ignore */ }
+    return { error: msg }
+  }
+  if (data?.error) return { error: data.error }
+  return { data }
+}
+
+// Create a client (workspace) + its first person. Returns a one-time temp password.
+export async function createClientAccount({ name, website, status, agentEmail, agentName }) {
+  return adminInvoke('create_client', { name, website, status, agent: { email: agentEmail, full_name: agentName } })
+}
+// Add a person (login) to an existing client workspace. Returns a temp password.
+export async function addAgent({ workspaceId, email, fullName }) {
+  return adminInvoke('add_agent', { workspace_id: workspaceId, email, full_name: fullName })
+}
+// Reset a person's password. Returns a new one-time temp password.
+export async function resetAgentPassword(userId) {
+  return adminInvoke('reset_password', { user_id: userId })
+}
+// Change a client's status (active | trial | paused | suspended).
+export async function setClientStatus(workspaceId, status) {
+  return adminInvoke('set_status', { workspace_id: workspaceId, status })
+}
+// Remove a person's login.
+export async function removeAgent(userId) {
+  return adminInvoke('delete_agent', { user_id: userId })
+}
+// Delete a client and all its people/brands/data.
+export async function deleteClientFull(workspaceId) {
+  return adminInvoke('delete_client', { workspace_id: workspaceId })
+}
+// One-time login link (first sign-in, or to preview a client view).
+export async function magicLinkFor(email) {
+  return adminInvoke('magic_link', { email })
+}
+
 // Non-secret connection rows for a brand (status/config only; tokens stay server-side).
 export async function listConnections(brandId) {
   if (isDemo()) return { data: DEMO.connections, error: null }
@@ -54,7 +97,7 @@ export async function listConnections(brandId) {
 export async function listClientsDetail() {
   if (isDemo()) return DEMO.clientsDetail()
   const [ws, profs, brs, conns] = await Promise.all([
-    supabase.from('workspaces').select('id,name,created_at'),
+    supabase.from('workspaces').select('id,name,status,created_at'),
     supabase.from('profiles').select('*'),
     supabase.from('brands').select('id,name,workspace_id'),
     supabase.from('connections').select('brand_id,provider,status'),
@@ -68,9 +111,13 @@ export async function listClientsDetail() {
     const wBrands = brands.filter((b) => b.workspace_id === w.id)
       .map((b) => ({ ...b, connections: (connByBrand[b.id] || []).filter((c) => c.status === 'connected') }))
     const activeNow = members.filter((m) => m.last_active && now - new Date(m.last_active).getTime() < ACTIVE).length
+    const people = members
+      .filter((m) => m.role !== 'superadmin')
+      .map((m) => ({ id: m.id, email: m.email, full_name: m.full_name, last_active: m.last_active, must_change_password: m.must_change_password }))
     return {
-      id: w.id, name: w.name, isAdmin: members.some((m) => m.role === 'superadmin'),
-      agents: members.length, activeNow, brands: wBrands,
+      id: w.id, name: w.name, status: w.status || 'active',
+      isAdmin: members.some((m) => m.role === 'superadmin'),
+      agents: members.filter((m) => m.role !== 'superadmin').length, activeNow, brands: wBrands, people,
     }
   })
   const totals = {

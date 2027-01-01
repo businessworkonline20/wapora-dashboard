@@ -7,7 +7,7 @@ const AuthCtx = createContext(null)
 // a `last_active` stamp fresh so the superadmin can see who is active.
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(undefined) // undefined = still loading
-  const [profile, setProfile] = useState(null)
+  const [profile, setProfile] = useState(undefined) // undefined = not loaded yet, null = none
 
   const loadProfile = useCallback(async (uid) => {
     if (!uid) { setProfile(null); return }
@@ -35,7 +35,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!session?.user?.id) return
     const beat = () => supabase.from('profiles')
-      .update({ /* last_active set server-side later */ })
+      .update({ last_active: new Date().toISOString() })
       .eq('id', session.user.id)
       .then(() => {}, () => {})
     beat()
@@ -47,6 +47,7 @@ export function AuthProvider({ children }) {
     session,
     profile,
     loading: session === undefined,
+    profileLoading: !!session && profile === undefined,
     isSuperadmin: profile?.role === 'superadmin',
     signIn: (email, password) => supabase.auth.signInWithPassword({ email, password }),
     signOut: () => supabase.auth.signOut(),

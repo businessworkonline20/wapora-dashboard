@@ -32,11 +32,14 @@ import Connections from './pages/Connections.jsx'
 import Clients from './pages/Clients.jsx'
 
 export default function App() {
-  const { loading, session, isSuperadmin } = useAuth()
+  const { loading, session, profileLoading, isSuperadmin } = useAuth()
 
   const location = useLocation()
   if (loading) return <div className="boot">Loading…</div>
   if (!session) return <Login />
+  // Wait for the profile before rendering routes, so superadmin-only routes
+  // (e.g. /clients) aren't missed on a direct load/refresh and bounced to Home.
+  if (profileLoading) return <div className="boot">Loading…</div>
 
   return (
     <Shell>

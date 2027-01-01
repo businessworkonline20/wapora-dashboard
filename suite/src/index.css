@@ -268,3 +268,6 @@ button{font:inherit;cursor:pointer}
 [data-theme="light"] body{background:var(--bg);color:var(--text)}
 .themebtn{background:var(--panel2);border:1px solid var(--line);color:var(--text);width:34px;height:34px;border-radius:9px;cursor:pointer;font-size:15px;line-height:1;margin-right:8px}
 .themebtn:hover{border-color:var(--teal)}
+
+/* small section heading inside admin drawers */
+.sub-h{ font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin:6px 0 8px; }
