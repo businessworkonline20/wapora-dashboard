@@ -160,6 +160,19 @@ async function readBody(req){
   return await new Promise(resolve => { let b=''; req.on('data', c => b += c); req.on('end', () => { try { resolve(b ? JSON.parse(b) : {}); } catch { resolve({}); } }); });
 }
 
+// SSRF guard: reject URLs that point at internal / private / metadata hosts.
+// Used for the endpoints that fetch a user-supplied URL server-side.
+function isBlockedHost(parsed){
+  const h = (parsed.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if(!h) return true;
+  if(h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.internal') || h.endsWith('.local')) return true;
+  if(h === 'metadata.google.internal') return true;
+  if(/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(h)) return true;
+  if(/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;                 // 172.16.0.0–172.31.255.255
+  if(h === '::1' || h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80') || h.startsWith('::ffff:')) return true;
+  return false;
+}
+
 module.exports = async (req, res) => {
   const u = new URL(req.url, 'https://x');
   const path = (u.searchParams.get('route') || u.pathname.replace(/^\/api\//, '')).replace(/\/+$/, '');
@@ -554,6 +567,7 @@ module.exports = async (req, res) => {
       if(!user) return send(401, { error: 'Sign in again.' });
       let target; try { target = new URL(body.url); } catch { return send(400, { error: 'Enter a valid URL (including https://).' }); }
       if(!/^https?:$/.test(target.protocol)) return send(400, { error: 'URL must be http(s).' });
+      if(isBlockedHost(target)) return send(400, { error: 'That address is not allowed.' });
       let r; try {
         r = await fetch(target.toString(), { redirect: 'follow', headers: { 'User-Agent': 'WaporaBot/1.0 (+site audit)' } });
       } catch(e){ return send(502, { error: 'Could not reach the page.' }); }
@@ -586,6 +600,7 @@ module.exports = async (req, res) => {
       const user = await getUser(req);
       if(!user) return send(401, { error: 'Sign in again.' });
       let base; try { base = new URL(body.url); } catch { return send(400, { error: 'Enter a valid site URL.' }); }
+      if(!/^https?:$/.test(base.protocol) || isBlockedHost(base)) return send(400, { error: 'That address is not allowed.' });
       const candidate = body.url.replace(/\/+$/, '') + '/sitemap.xml';
       let r; try { r = await fetch(candidate, { headers: { 'User-Agent': 'WaporaBot/1.0' } }); } catch { return send(502, { error: 'Could not fetch sitemap.' }); }
       if(!r.ok) return send(200, { found: false, status: r.status, count: 0, sitemapUrl: candidate, urls: [] });
@@ -597,7 +612,9 @@ module.exports = async (req, res) => {
         const children = extract(xml).slice(0, 15); // follow child sitemaps (cap)
         for(const child of children){
           if(urls.length >= 5000) break;
-          try { const cr = await fetch(child, { headers: { 'User-Agent': 'WaporaBot/1.0' } }); if(cr.ok) urls = urls.concat(extract(await cr.text())); } catch {}
+          let cu; try { cu = new URL(child); } catch { continue; }
+          if(!/^https?:$/.test(cu.protocol) || isBlockedHost(cu)) continue;
+          try { const cr = await fetch(cu.toString(), { headers: { 'User-Agent': 'WaporaBot/1.0' } }); if(cr.ok) urls = urls.concat(extract(await cr.text())); } catch {}
         }
       } else {
         urls = extract(xml);
