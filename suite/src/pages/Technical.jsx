@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useBrands } from '../lib/brand.jsx'
 import { runAudit } from '../lib/tools'
-import { PageHead, Table, int } from '../components/ui.jsx'
+import { PageHead, int } from '../components/ui.jsx'
 
 export default function Technical() {
   const { current } = useBrands()
@@ -38,19 +38,32 @@ export default function Technical() {
         <>
           <div className="card" style={{ marginTop: 18 }}>
             <div className="drawer-head"><h3>Result · HTTP {data.status}</h3></div>
-            <Table head={['Check', 'Value', 'Status']} rows={[
-              ['Final URL', data.url, flag(data.status >= 200 && data.status < 400)],
-              ['Title', data.title || '(missing)', flag(data.title && data.titleLength >= 10 && data.titleLength <= 65)],
-              ['Title length', data.titleLength + ' chars', flag(data.titleLength >= 10 && data.titleLength <= 65)],
-              ['Meta description', data.metaDescription || '(missing)', flag(data.metaDescription && data.metaDescriptionLength >= 50 && data.metaDescriptionLength <= 165)],
-              ['Meta length', data.metaDescriptionLength + ' chars', flag(data.metaDescriptionLength >= 50 && data.metaDescriptionLength <= 165)],
-              ['Canonical', data.canonical || '(none)', flag(!!data.canonical)],
-              ['Robots meta', data.robots || '(none)', flag(!data.robots || !/noindex/i.test(data.robots))],
-              ['H1 count', int(data.h1Count), flag(data.h1Count === 1)],
-              ['JSON-LD blocks', int(data.jsonLdBlocks), flag(data.jsonLdBlocks > 0)],
-              ['Internal links', int(data.internalLinks), flag(data.internalLinks > 0)],
-              ['External links', int(data.externalLinks), null],
-            ].map((r) => [r[0], r[1], r[2]])} />
+            <div className="tbl-wrap">
+              <table className="tbl audit-tbl">
+                <thead><tr><th className="l">Check</th><th className="l">Value</th><th className="r">Status</th></tr></thead>
+                <tbody>
+                  {[
+                    ['Final URL', data.url, flag(data.status >= 200 && data.status < 400)],
+                    ['Title', data.title || '(missing)', flag(data.title && data.titleLength >= 10 && data.titleLength <= 65)],
+                    ['Title length', data.titleLength + ' chars', flag(data.titleLength >= 10 && data.titleLength <= 65)],
+                    ['Meta description', data.metaDescription || '(missing)', flag(data.metaDescription && data.metaDescriptionLength >= 50 && data.metaDescriptionLength <= 165)],
+                    ['Meta length', data.metaDescriptionLength + ' chars', flag(data.metaDescriptionLength >= 50 && data.metaDescriptionLength <= 165)],
+                    ['Canonical', data.canonical || '(none)', flag(!!data.canonical)],
+                    ['Robots meta', data.robots || '(none)', flag(!data.robots || !/noindex/i.test(data.robots))],
+                    ['H1 count', int(data.h1Count), flag(data.h1Count === 1)],
+                    ['JSON-LD blocks', int(data.jsonLdBlocks), flag(data.jsonLdBlocks > 0)],
+                    ['Internal links', int(data.internalLinks), flag(data.internalLinks > 0)],
+                    ['External links', int(data.externalLinks), null],
+                  ].map((r, i) => (
+                    <tr key={i}>
+                      <td className="l">{r[0]}</td>
+                      <td className="audit-val">{r[1]}</td>
+                      <td className="r">{r[2]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
           <p className="muted">Reads the returned HTML, not the JavaScript-rendered page. It never changes the site.</p>
         </>

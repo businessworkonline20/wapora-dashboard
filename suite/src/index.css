@@ -172,6 +172,8 @@ button{font:inherit;cursor:pointer}
 .tbl td.r,.tbl th.r{text-align:right;white-space:nowrap}
 .tbl td.l{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tbl tbody tr:hover{background:var(--panel2)}
+.audit-tbl td.audit-val{text-align:left;white-space:normal;overflow-wrap:anywhere;color:var(--text);max-width:none}
+.audit-tbl td.l{max-width:none;white-space:nowrap}
 
 /* filters row (rankings, engagement) */
 .filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}

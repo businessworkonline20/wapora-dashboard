@@ -572,7 +572,12 @@ module.exports = async (req, res) => {
         r = await fetch(target.toString(), { redirect: 'follow', headers: { 'User-Agent': 'WaporaBot/1.0 (+site audit)' } });
       } catch(e){ return send(502, { error: 'Could not reach the page.' }); }
       const html = await r.text();
-      const pick = (re) => { const m = html.match(re); return m ? m[1].trim() : null; };
+      const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
+      const decodeEntities = (s) => s
+        .replace(/&#x([0-9a-f]+);/gi, (_, h) => { try { return String.fromCodePoint(parseInt(h, 16)); } catch { return _; } })
+        .replace(/&#(\d+);/g, (_, d) => { try { return String.fromCodePoint(parseInt(d, 10)); } catch { return _; } })
+        .replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/gi, (_, n) => NAMED[n.toLowerCase()] ?? _);
+      const pick = (re) => { const m = html.match(re); return m ? decodeEntities(m[1].trim()) : null; };
       const title = pick(/<title[^>]*>([\s\S]*?)<\/title>/i);
       const metaDesc = pick(/<meta[^>]+name=["']description["'][^>]+content=["']([\s\S]*?)["']/i);
       const canonical = pick(/<link[^>]+rel=["']canonical["'][^>]+href=["']([\s\S]*?)["']/i);
