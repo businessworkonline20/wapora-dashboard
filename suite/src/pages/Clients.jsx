@@ -201,8 +201,10 @@ export default function Clients() {
                           <div className="brand-list">
                             {c.people.map((p) => (
                               <div className="brand-row" key={p.id}>
-                                <b>{p.full_name || p.email}</b>
-                                <span className="muted" style={{ marginLeft: 8 }}>{p.email}{p.must_change_password ? ' · must set password' : ''}</span>
+                                <div className="brand-row-main">
+                                  <b>{p.full_name || p.email}</b>
+                                  <span className="muted brand-row-sub">{p.email}{p.must_change_password ? ' · must set password' : ''}</span>
+                                </div>
                                 <span className="conn-pills">
                                   <button className="mini" disabled={busy} onClick={() => doLoginLink(p)}>Login link</button>
                                   <button className="mini" disabled={busy} onClick={() => doReset(p)}>Reset password</button>
@@ -213,7 +215,7 @@ export default function Clients() {
                           </div>
                         )}
                         {!c.isAdmin && (
-                          <div className="kv-row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                          <div className="admin-add">
                             <input placeholder="name (optional)" value={addP[c.id]?.name || ''} onChange={(e) => setAddP((s) => ({ ...s, [c.id]: { ...s[c.id], name: e.target.value } }))} />
                             <input type="email" placeholder="email" value={addP[c.id]?.email || ''} onChange={(e) => setAddP((s) => ({ ...s, [c.id]: { ...s[c.id], email: e.target.value } }))} />
                             <button className="mini" disabled={busy} onClick={() => doAddPerson(c.id)}>Add person</button>
@@ -226,7 +228,9 @@ export default function Clients() {
                           <div className="brand-list">
                             {c.brands.map((b) => (
                               <div className="brand-row" key={b.id}>
-                                <b>{b.name}</b>
+                                <div className="brand-row-main">
+                                  <b>{b.name}</b>
+                                </div>
                                 <span className="conn-pills">
                                   {b.connections.length === 0
                                     ? <span className="pill off">Nothing connected</span>
@@ -237,7 +241,7 @@ export default function Clients() {
                             ))}
                           </div>
                         )}
-                        <div className="kv-row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                        <div className="admin-add">
                           <input placeholder="brand name" value={addB[c.id]?.name || ''} onChange={(e) => setAddB((s) => ({ ...s, [c.id]: { ...s[c.id], name: e.target.value } }))} />
                           <input placeholder="website (optional)" value={addB[c.id]?.website || ''} onChange={(e) => setAddB((s) => ({ ...s, [c.id]: { ...s[c.id], website: e.target.value } }))} />
                           <button className="mini" disabled={busy} onClick={() => doAddBrand(c.id)}>Add brand</button>

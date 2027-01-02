@@ -216,8 +216,15 @@ button{font:inherit;cursor:pointer}
 
 /* clients drill-down */
 .brand-list{display:flex;flex-direction:column;gap:8px;padding:6px 0}
-.brand-row{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.conn-pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.brand-row{display:flex;justify-content:space-between;align-items:center;gap:10px 12px;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.brand-row-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 200px}
+.brand-row-main b{overflow-wrap:anywhere}
+.brand-row-sub{font-size:12px;overflow-wrap:anywhere}
+.conn-pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;flex:0 0 auto}
+/* add-person / add-brand input rows inside drawers */
+.admin-add{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.admin-add input{flex:1 1 160px;min-width:0}
+.admin-add .mini{flex:0 0 auto}
 
 /* demo-mode banner */
 .demo-banner{background:rgba(232,182,74,.14);border:1px solid rgba(232,182,74,.4);color:#e8c66a;border-radius:10px;padding:9px 14px;margin-bottom:16px;font-size:.85rem;font-weight:500}
